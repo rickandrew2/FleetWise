@@ -37,7 +37,7 @@ describe('AppShell navigation', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Dashboard')).toBeInTheDocument()
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
     expect(screen.queryByText('Vehicles')).not.toBeInTheDocument()
     expect(screen.queryByText('Reports')).not.toBeInTheDocument()
     expect(screen.getByText('Fuel Logs')).toBeInTheDocument()

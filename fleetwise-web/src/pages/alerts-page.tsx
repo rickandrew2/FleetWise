@@ -3,11 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, CheckCircle2, Filter } from 'lucide-react'
 import {
   alertUnreadCountRequest,
+  accessibleVehiclesRequest,
   alertsListRequest,
   markAlertAsReadRequest,
   parseApiError,
   usersListRequest,
-  vehiclesListRequest,
 } from '@/lib/api'
 import { notifyApiError, notifySuccess } from '@/lib/notify'
 import { useAuth } from '@/providers/auth-provider'
@@ -85,8 +85,9 @@ export function AlertsPage() {
   const [selectedAlertIds, setSelectedAlertIds] = useState<string[]>([])
 
   const vehiclesQuery = useQuery({
-    queryKey: ['vehicles'],
-    queryFn: vehiclesListRequest,
+    queryKey: ['vehicles', 'accessible', user?.role],
+    queryFn: () => accessibleVehiclesRequest(user!.role),
+    enabled: Boolean(user?.role),
   })
 
   const canBrowseUsers = user?.role === 'ADMIN' || user?.role === 'FLEET_MANAGER'
@@ -181,7 +182,7 @@ export function AlertsPage() {
   const isMutating = markReadMutation.isPending || markManyReadMutation.isPending
   const availableDrivers: UserSummaryResponse[] = canBrowseUsers
     ? (usersQuery.data && usersQuery.data.length > 0
-      ? usersQuery.data
+      ? usersQuery.data.filter((candidate) => candidate.role === 'DRIVER')
       : user
         ? [{ id: user.userId, name: user.email, email: user.email, role: user.role }]
         : [])

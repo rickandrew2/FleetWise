@@ -37,7 +37,7 @@ describe('ProtectedRoute', () => {
     expect(screen.getByText('Login Page')).toBeInTheDocument()
   })
 
-  it('redirects to dashboard when role is not allowed', () => {
+  it('redirects to the role-aware home route when role is not allowed', () => {
     mockedUseAuth.mockReturnValue({
       isAuthenticated: true,
       isBootstrapping: false,
@@ -56,7 +56,7 @@ describe('ProtectedRoute', () => {
     render(
       <MemoryRouter initialEntries={['/secure']}>
         <Routes>
-          <Route path="/dashboard" element={<p>Dashboard Page</p>} />
+          <Route path="/" element={<p>Role Home</p>} />
           <Route path="/secure" element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
             <Route index element={<p>Secure Content</p>} />
           </Route>
@@ -64,6 +64,6 @@ describe('ProtectedRoute', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Dashboard Page')).toBeInTheDocument()
+    expect(screen.getByText('Role Home')).toBeInTheDocument()
   })
 })

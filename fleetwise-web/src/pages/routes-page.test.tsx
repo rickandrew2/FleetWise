@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { RoutesPage } from '@/pages/routes-page'
 import {
+  accessibleVehiclesRequest,
   createRouteLogRequest,
   deleteRouteLogRequest,
   parseApiError,
   routeLogStatsRequest,
   routesListRequest,
   usersListRequest,
-  vehiclesListRequest,
 } from '@/lib/api'
 import { useAuth } from '@/providers/auth-provider'
 
@@ -28,7 +28,7 @@ vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
   return {
     ...actual,
-    vehiclesListRequest: vi.fn(),
+    accessibleVehiclesRequest: vi.fn(),
     routesListRequest: vi.fn(),
     routeLogStatsRequest: vi.fn(),
     createRouteLogRequest: vi.fn(),
@@ -39,7 +39,7 @@ vi.mock('@/lib/api', async () => {
 })
 
 const mockedUseAuth = vi.mocked(useAuth)
-const mockedVehiclesList = vi.mocked(vehiclesListRequest)
+const mockedVehiclesList = vi.mocked(accessibleVehiclesRequest)
 const mockedRoutesList = vi.mocked(routesListRequest)
 const mockedRouteStats = vi.mocked(routeLogStatsRequest)
 const mockedCreateRoute = vi.mocked(createRouteLogRequest)
@@ -70,8 +70,8 @@ describe('RoutesPage', () => {
       isBootstrapping: false,
       user: {
         status: 'authenticated',
-        email: 'admin@fleetwise.test',
-        role: 'ADMIN',
+        email: 'manager@fleetwise.test',
+        role: 'FLEET_MANAGER',
         userId: '550e8400-e29b-41d4-a716-446655440000',
       },
       login: vi.fn(),
@@ -100,10 +100,10 @@ describe('RoutesPage', () => {
     mockedRoutesList.mockResolvedValue([])
     mockedUsersList.mockResolvedValue([
       {
-        id: '550e8400-e29b-41d4-a716-446655440000',
-        name: 'Admin User',
-        email: 'admin@fleetwise.test',
-        role: 'ADMIN',
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        name: 'Assigned Driver',
+        email: 'driver@fleetwise.test',
+        role: 'DRIVER',
       },
     ])
     mockedRouteStats.mockResolvedValue({
@@ -140,6 +140,7 @@ describe('RoutesPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add Route' }))
     await user.selectOptions(screen.getByLabelText('Vehicle', { selector: 'select#vehicleId' }), '550e8400-e29b-41d4-a716-446655440001')
+    await user.selectOptions(screen.getByLabelText('Driver', { selector: 'select#driverId' }), '550e8400-e29b-41d4-a716-446655440002')
     await user.clear(screen.getByLabelText('Origin Latitude'))
     await user.type(screen.getByLabelText('Origin Latitude'), '37.77')
     await user.clear(screen.getByLabelText('Origin Longitude'))
@@ -153,10 +154,12 @@ describe('RoutesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save Route' }))
 
+    expect(mockedVehiclesList).toHaveBeenCalledWith('FLEET_MANAGER')
     expect(mockedCreateRoute).toHaveBeenCalled()
     expect(mockedCreateRoute.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         vehicleId: '550e8400-e29b-41d4-a716-446655440001',
+        driverId: '550e8400-e29b-41d4-a716-446655440002',
         originLat: 37.77,
         originLng: -122.41,
         destinationLat: 37.8,

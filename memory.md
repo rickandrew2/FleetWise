@@ -300,3 +300,10 @@ Allowed categories: [BUILD] [DB] [API/AUTH] [UI] [TYPE] [CONFIG] [OTHER]
 - **Fix**: Split the migration into two separate `ALTER TABLE ... ADD COLUMN ...;` statements, one per new column.
 - **Avoid**: Do not assume Postgres multi-column ALTER syntax will execute unchanged on H2-backed test runs.
 - **Date**: 2026-04-13
+
+### [AUTH/UI] Scope resource query keys and create payloads by authenticated role
+- **Symptom**: DRIVER pages called manager-only vehicle and dashboard endpoints, while create forms sent a client-controlled `driverId`.
+- **Root Cause**: Shared frontend queries and redirects assumed every authenticated role had the same resource scope.
+- **Fix**: Added role-aware vehicle endpoint selection with the role in the TanStack Query key, routed DRIVER users to Fuel Logs, omitted `driverId` from DRIVER creates, and required explicit DRIVER selection for privileged creates.
+- **Avoid**: Do not reuse a privileged collection query or identity-bearing payload across roles without making authorization scope explicit in both the request and cache key.
+- **Date**: 2026-11-20

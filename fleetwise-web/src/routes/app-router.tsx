@@ -4,6 +4,8 @@ import { ProtectedRoute } from '@/components/auth/protected-route'
 import { AppShell } from '@/components/layout/app-shell'
 import { PageLoadingState } from '@/components/ui/page-state'
 import { ACCESS_RULES } from '@/lib/access'
+import { defaultPathForRole } from '@/lib/access'
+import { useAuth } from '@/providers/auth-provider'
 
 const DashboardPage = lazy(async () => ({ default: (await import('@/pages/dashboard-page')).DashboardPage }))
 const VehiclesPage = lazy(async () => ({ default: (await import('@/pages/vehicles-page')).VehiclesPage }))
@@ -19,6 +21,11 @@ function LazyPage({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<PageLoadingState />}>{children}</Suspense>
 }
 
+function RoleHomeRedirect() {
+  const { user } = useAuth()
+  return <Navigate to={defaultPathForRole(user?.role)} replace />
+}
+
 export function AppRouter() {
   return (
     <Routes>
@@ -26,7 +33,7 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/" element={<RoleHomeRedirect />} />
           <Route element={<ProtectedRoute allowedRoles={ACCESS_RULES.dashboard} />}>
             <Route path="/dashboard" element={<LazyPage><DashboardPage /></LazyPage>} />
           </Route>

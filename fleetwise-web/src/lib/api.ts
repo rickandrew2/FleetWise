@@ -36,6 +36,7 @@ import type {
   TopDriverResponse,
   UpdateUserNotificationPreferencesRequest,
   UserSummaryResponse,
+  UserRole,
   UserNotificationPreferencesResponse,
   VehicleResponse,
   VehicleUpsertRequest,
@@ -486,6 +487,15 @@ export async function dashboardCostTrendRequest() {
 export async function vehiclesListRequest() {
   const { data } = await api.get<VehicleResponse[]>('/api/vehicles')
   return parseWithSchema(z.array(vehicleSchema), data, 'vehicles list')
+}
+
+export function vehicleCollectionPathForRole(role: UserRole) {
+  return role === 'DRIVER' ? '/api/vehicles/assigned' : '/api/vehicles'
+}
+
+export async function accessibleVehiclesRequest(role: UserRole) {
+  const { data } = await api.get<VehicleResponse[]>(vehicleCollectionPathForRole(role))
+  return parseWithSchema(z.array(vehicleSchema), data, 'accessible vehicles list')
 }
 
 export async function usersListRequest() {

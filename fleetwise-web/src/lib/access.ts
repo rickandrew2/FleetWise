@@ -1,7 +1,7 @@
 import type { UserRole } from '@/types/api'
 
 export const ACCESS_RULES = {
-  dashboard: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
+  dashboard: ['ADMIN', 'FLEET_MANAGER'],
   vehicles: ['ADMIN', 'FLEET_MANAGER'],
   fuelLogs: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
   routes: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
@@ -15,4 +15,8 @@ export function hasRoleAccess(userRole: UserRole | null | undefined, allowedRole
     return false
   }
   return allowedRoles.includes(userRole)
+}
+
+export function defaultPathForRole(userRole: UserRole | null | undefined) {
+  return userRole === 'DRIVER' ? '/fuel-logs' : '/dashboard'
 }

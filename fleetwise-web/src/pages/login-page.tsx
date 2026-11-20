@@ -22,7 +22,7 @@ export function LoginPage() {
   const location = useLocation()
   const { isAuthenticated, login, clearError, error } = useAuth()
 
-  const from = (location.state as { from?: string } | null)?.from || '/dashboard'
+  const from = (location.state as { from?: string } | null)?.from || '/'
 
   const {
     register,
@@ -38,7 +38,7 @@ export function LoginPage() {
   })
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to="/" replace />
   }
 
   const onSubmit = handleSubmit(async (values) => {

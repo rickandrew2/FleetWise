@@ -6,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { z } from 'zod'
 import {
+  accessibleVehiclesRequest,
   createFuelLogRequest,
   deleteFuelLogRequest,
   fuelPriceCurrentByTypeRequest,
@@ -14,7 +15,6 @@ import {
   fuelLogStatsRequest,
   parseApiError,
   usersListRequest,
-  vehiclesListRequest,
 } from '@/lib/api'
 import { formatPhpCurrency } from '@/lib/currency'
 import { notifyApiError, notifyError, notifySuccess } from '@/lib/notify'
@@ -31,6 +31,7 @@ const dateRegex = /^\d{4}-\d{2}-\d{2}$/
 
 const fuelLogFormSchema = z.object({
   vehicleId: z.string().uuid('Vehicle is required'),
+  driverId: z.string().optional(),
   logDate: z.string().regex(dateRegex, 'Log date is required'),
   odometerReadingKm: z
     .string()
@@ -64,6 +65,7 @@ type FuelLogFormValues = z.infer<typeof fuelLogFormSchema>
 
 const initialFuelLogFormValues: FuelLogFormValues = {
   vehicleId: '',
+  driverId: '',
   logDate: new Date().toISOString().slice(0, 10),
   odometerReadingKm: '',
   litersFilled: '',
@@ -126,8 +128,9 @@ export function FuelLogsPage() {
   const autoFilledFuelTypeRef = useRef<string | null>(null)
 
   const vehiclesQuery = useQuery({
-    queryKey: ['vehicles'],
-    queryFn: vehiclesListRequest,
+    queryKey: ['vehicles', 'accessible', user?.role],
+    queryFn: () => accessibleVehiclesRequest(user!.role),
+    enabled: Boolean(user?.role),
   })
 
   const canBrowseUsers = user?.role === 'ADMIN' || user?.role === 'FLEET_MANAGER'
@@ -225,16 +228,15 @@ export function FuelLogsPage() {
   const vehicles = vehiclesQuery.data ?? []
   const availableDrivers: UserSummaryResponse[] = canBrowseUsers
     ? (usersQuery.data && usersQuery.data.length > 0
-      ? usersQuery.data
-      : user
-        ? [{ id: user.userId, name: user.email, email: user.email, role: user.role }]
-        : [])
+      ? usersQuery.data.filter((candidate) => candidate.role === 'DRIVER')
+      : [])
     : user
       ? [{ id: user.userId, name: user.email, email: user.email, role: user.role }]
       : []
   const fuelLogs = fuelLogsQuery.data ?? EMPTY_FUEL_LOGS
   const stats = fuelLogStatsQuery.data
   const canDelete = user?.role === 'ADMIN'
+  const canCreate = vehicles.length > 0 && (!canBrowseUsers || availableDrivers.length > 0)
 
   const usersLookupErrorMessage = usersLookupError
     ? parseApiError(usersLookupError).message || 'Unable to load driver list for filtering.'
@@ -418,10 +420,14 @@ export function FuelLogsPage() {
   }
 
   const onSubmit = handleSubmit(async (values) => {
-    const payload = {
-      ...toFuelLogPayload(values),
-      driverId: user?.userId ?? null,
+    if (canBrowseUsers && !values.driverId) {
+      setError('driverId', { message: 'Driver is required' })
+      return
     }
+
+    const payload: FuelLogUpsertRequest = canBrowseUsers
+      ? { ...toFuelLogPayload(values), driverId: values.driverId }
+      : toFuelLogPayload(values)
     await createMutation.mutateAsync(payload)
   })
 
@@ -433,11 +439,19 @@ export function FuelLogsPage() {
           <p className="text-sm text-muted-foreground">Track fuel events, monitor cost, and audit station-level details.</p>
         </div>
 
-        <Button type="button" onClick={() => setIsCreateOpen(true)} className="min-h-11 min-w-11">
+        <Button type="button" onClick={() => setIsCreateOpen(true)} disabled={!canCreate} className="min-h-11 min-w-11">
           <Plus className="mr-2 h-4 w-4" />
           Add Fuel Log
         </Button>
       </header>
+
+      {vehicles.length === 0 ? (
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+          {user?.role === 'DRIVER'
+            ? 'No vehicles are currently assigned to you. Historical fuel logs remain available, but new entries are disabled.'
+            : 'No vehicles are available. New fuel entries are disabled until a vehicle exists.'}
+        </p>
+      ) : null}
 
       <section className="grid gap-4 sm:grid-cols-3">
         <Card>
@@ -544,9 +558,9 @@ export function FuelLogsPage() {
           {fuelLogs.length === 0 ? (
             <PageEmptyState
               title="No fuel logs found"
-              description="Create a fuel log or adjust filters to see results."
+              description={vehicles.length === 0 ? 'No assigned vehicles are available for new fuel logs.' : 'Create a fuel log or adjust filters to see results.'}
               action={
-                <Button type="button" onClick={() => setIsCreateOpen(true)}>
+                <Button type="button" onClick={() => setIsCreateOpen(true)} disabled={!canCreate}>
                   <Plus className="mr-2 h-4 w-4" />
                   Add first fuel log
                 </Button>
@@ -770,10 +784,24 @@ export function FuelLogsPage() {
                 {errors.odometerReadingKm ? <p className="text-sm text-destructive">{errors.odometerReadingKm.message}</p> : null}
               </div>
 
-              <div className="space-y-2">
-                <Label>Driver</Label>
-                <Input value={user?.email || 'Unknown user'} readOnly disabled />
-              </div>
+              {canBrowseUsers ? (
+                <div className="space-y-2">
+                  <Label htmlFor="driverId">Driver</Label>
+                  <select id="driverId" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register('driverId')}>
+                    <option value="">Select a driver</option>
+                    {availableDrivers.map((driver) => (
+                      <option key={driver.id} value={driver.id}>{driver.name || driver.email}</option>
+                    ))}
+                  </select>
+                  {errors.driverId ? <p className="text-sm text-destructive">{errors.driverId.message}</p> : null}
+                  {availableDrivers.length === 0 ? <p className="text-sm text-muted-foreground">No DRIVER accounts are available for assignment.</p> : null}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Driver</Label>
+                  <Input value={user?.email || 'Authenticated driver'} readOnly disabled />
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="stationName">Station Name</Label>
@@ -808,7 +836,7 @@ export function FuelLogsPage() {
                 <Button type="button" variant="outline" onClick={closeCreateForm}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSubmitting || createMutation.isPending} className="min-h-11">
+                <Button type="submit" disabled={!canCreate || isSubmitting || createMutation.isPending} className="min-h-11">
                   <Save className="mr-2 h-4 w-4" />
                   Save Fuel Log
                 </Button>
