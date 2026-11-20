@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, Filter, Plus, Save, Trash2, X } from 'lucide-react'
+import { ArrowUpDown, Filter, Plus, Save, Trash2 } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { z } from 'zod'
@@ -21,6 +21,7 @@ import { notifyApiError, notifyError, notifySuccess } from '@/lib/notify'
 import { useAuth } from '@/providers/auth-provider'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageEmptyState, PageErrorState, PageLoadingState } from '@/components/ui/page-state'
@@ -363,6 +364,14 @@ export function FuelLogsPage() {
     reset(initialFuelLogFormValues)
   }
 
+  function handleCreateOpenChange(open: boolean) {
+    if (open) {
+      setIsCreateOpen(true)
+      return
+    }
+    closeCreateForm()
+  }
+
   function applyFilters() {
     if (draftFilters.startDate && !dateRegex.test(draftFilters.startDate)) {
       notifyError('Start date must be in YYYY-MM-DD format.')
@@ -688,21 +697,14 @@ export function FuelLogsPage() {
         </CardContent>
       </Card>
 
-      {isCreateOpen ? (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>Add fuel log</CardTitle>
-                <CardDescription>Fill in required fields and optional station details.</CardDescription>
-              </div>
-              <Button type="button" variant="ghost" onClick={closeCreateForm}>
-                <X className="mr-2 h-4 w-4" />
-                Close
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
+      <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader>
+            <DialogTitle>Add fuel log</DialogTitle>
+            <DialogDescription>Fill in required fields and optional station details.</DialogDescription>
+          </DialogHeader>
+
+          <div className="px-6 pb-6">
             <form className="grid gap-4 sm:grid-cols-2" onSubmit={onSubmit} noValidate>
               <div className="space-y-2">
                 <Label htmlFor="vehicleId">Vehicle</Label>
@@ -812,9 +814,9 @@ export function FuelLogsPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

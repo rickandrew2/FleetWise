@@ -216,6 +216,12 @@ export interface RouteEstimateRequest {
   destinationLng: number
 }
 
+export interface LocationSuggestionResponse {
+  label: string
+  latitude: number
+  longitude: number
+}
+
 export interface RouteEstimateResponse {
   distanceKm: number
   durationMin: number

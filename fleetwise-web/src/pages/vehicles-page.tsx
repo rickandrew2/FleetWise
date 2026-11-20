@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Plus, Pencil, Trash2, Search, Save, X } from 'lucide-react'
+import { CheckCircle2, Plus, Pencil, Trash2, Search, Save } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import {
@@ -17,6 +17,7 @@ import { useAuth } from '@/providers/auth-provider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageEmptyState, PageErrorState, PageLoadingState } from '@/components/ui/page-state'
@@ -197,6 +198,14 @@ export function VehiclesPage() {
     )
     reset(toFormValues(vehicle))
     setFormVisible(true)
+  }
+
+  function handleFormOpenChange(open: boolean) {
+    if (open) {
+      setFormVisible(true)
+      return
+    }
+    closeForm()
   }
 
   async function lookupEpaOptions() {
@@ -386,21 +395,14 @@ export function VehiclesPage() {
         </CardContent>
       </Card>
 
-      {formVisible ? (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>{editingVehicle ? 'Edit vehicle' : 'Add vehicle'}</CardTitle>
-                <CardDescription>Required fields are marked in validation messages if missing.</CardDescription>
-              </div>
-              <Button type="button" variant="ghost" onClick={closeForm}>
-                <X className="mr-2 h-4 w-4" />
-                Close
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
+      <Dialog open={formVisible} onOpenChange={handleFormOpenChange}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader>
+            <DialogTitle>{editingVehicle ? 'Edit vehicle' : 'Add vehicle'}</DialogTitle>
+            <DialogDescription>Required fields are marked in validation messages if missing.</DialogDescription>
+          </DialogHeader>
+
+          <div className="px-6 pb-6">
             <form className="grid gap-4 sm:grid-cols-2" onSubmit={onSubmit} noValidate>
               <div className="space-y-2">
                 <Label htmlFor="plateNumber">Plate Number</Label>
@@ -502,9 +504,9 @@ export function VehiclesPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

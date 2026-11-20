@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, Filter, Plus, Save, Trash2, X } from 'lucide-react'
+import { ArrowUpDown, Filter, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import {
@@ -12,6 +12,7 @@ import {
   routeEstimateRequest,
   routeLogStatsRequest,
   routesListRequest,
+  searchLocationSuggestionsRequest,
   usersListRequest,
   vehiclesListRequest,
 } from '@/lib/api'
@@ -21,11 +22,13 @@ import { useAuth } from '@/providers/auth-provider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageEmptyState, PageErrorState, PageLoadingState } from '@/components/ui/page-state'
 import type {
   DriverEfficiencyProfileResponse,
+  LocationSuggestionResponse,
   LogQueryFilters,
   RouteEstimateResponse,
   RouteLogResponse,
@@ -160,12 +163,39 @@ function trendBadgeClass(trend: DriverEfficiencyProfileResponse['trend']) {
   return 'bg-slate-100 text-slate-900'
 }
 
+function parseCoordinate(value: string | undefined) {
+  if (!value) {
+    return null
+  }
+
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function buildOsmEmbedUrl(latitude: number, longitude: number) {
+  const delta = 0.01
+  const minLongitude = Math.max(-180, longitude - delta)
+  const minLatitude = Math.max(-90, latitude - delta)
+  const maxLongitude = Math.min(180, longitude + delta)
+  const maxLatitude = Math.min(90, latitude + delta)
+
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${minLongitude}%2C${minLatitude}%2C${maxLongitude}%2C${maxLatitude}&layer=mapnik&marker=${latitude}%2C${longitude}`
+}
+
+function buildOsmViewUrl(latitude: number, longitude: number) {
+  return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=14/${latitude}/${longitude}`
+}
+
 export function RoutesPage() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [estimateResult, setEstimateResult] = useState<RouteEstimateResponse | null>(null)
   const [estimateErrorMessage, setEstimateErrorMessage] = useState<string | null>(null)
+  const [originSuggestions, setOriginSuggestions] = useState<LocationSuggestionResponse[]>([])
+  const [destinationSuggestions, setDestinationSuggestions] = useState<LocationSuggestionResponse[]>([])
+  const [isSearchingOrigin, setIsSearchingOrigin] = useState(false)
+  const [isSearchingDestination, setIsSearchingDestination] = useState(false)
   const [draftFilters, setDraftFilters] = useState<LogQueryFilters>(initialFilters)
   const [appliedFilters, setAppliedFilters] = useState<LogQueryFilters>(initialFilters)
   const [sortField, setSortField] = useState<RouteSortField>('tripDate')
@@ -219,6 +249,7 @@ export function RoutesPage() {
     handleSubmit,
     reset,
     getValues,
+    setValue,
     watch,
     setError,
     formState: { errors, isSubmitting },
@@ -278,6 +309,24 @@ export function RoutesPage() {
   const watchedOriginLng = watch('originLng')
   const watchedDestinationLat = watch('destinationLat')
   const watchedDestinationLng = watch('destinationLng')
+
+  const originLatitude = useMemo(() => parseCoordinate(watchedOriginLat), [watchedOriginLat])
+  const originLongitude = useMemo(() => parseCoordinate(watchedOriginLng), [watchedOriginLng])
+  const destinationLatitude = useMemo(() => parseCoordinate(watchedDestinationLat), [watchedDestinationLat])
+  const destinationLongitude = useMemo(() => parseCoordinate(watchedDestinationLng), [watchedDestinationLng])
+
+  const originMapEmbedUrl =
+    originLatitude != null && originLongitude != null ? buildOsmEmbedUrl(originLatitude, originLongitude) : null
+  const originMapViewUrl =
+    originLatitude != null && originLongitude != null ? buildOsmViewUrl(originLatitude, originLongitude) : null
+  const destinationMapEmbedUrl =
+    destinationLatitude != null && destinationLongitude != null
+      ? buildOsmEmbedUrl(destinationLatitude, destinationLongitude)
+      : null
+  const destinationMapViewUrl =
+    destinationLatitude != null && destinationLongitude != null
+      ? buildOsmViewUrl(destinationLatitude, destinationLongitude)
+      : null
 
   const vehicleLabelById = useMemo(() => {
     const data = vehiclesQuery.data ?? []
@@ -387,7 +436,70 @@ export function RoutesPage() {
     setIsCreateOpen(false)
     setEstimateResult(null)
     setEstimateErrorMessage(null)
+    setOriginSuggestions([])
+    setDestinationSuggestions([])
     reset(initialRouteFormValues)
+  }
+
+  async function searchSuggestions(kind: 'origin' | 'destination') {
+    const field = kind === 'origin' ? 'originLabel' : 'destinationLabel'
+    const query = getValues(field)?.trim() || ''
+
+    if (query.length < 3) {
+      notifyError('Type at least 3 characters to search for a location.')
+      return
+    }
+
+    if (kind === 'origin') {
+      setIsSearchingOrigin(true)
+    } else {
+      setIsSearchingDestination(true)
+    }
+
+    try {
+      const suggestions = await searchLocationSuggestionsRequest(query)
+      if (kind === 'origin') {
+        setOriginSuggestions(suggestions)
+      } else {
+        setDestinationSuggestions(suggestions)
+      }
+
+      if (suggestions.length === 0) {
+        notifyError('No matching locations found. Try a more specific address.')
+      }
+    } catch (error) {
+      const parsed = parseApiError(error)
+      notifyApiError(parsed, 'Failed to search locations.')
+    } finally {
+      if (kind === 'origin') {
+        setIsSearchingOrigin(false)
+      } else {
+        setIsSearchingDestination(false)
+      }
+    }
+  }
+
+  function applySuggestion(kind: 'origin' | 'destination', suggestion: LocationSuggestionResponse) {
+    if (kind === 'origin') {
+      setValue('originLabel', suggestion.label, { shouldValidate: true, shouldDirty: true })
+      setValue('originLat', suggestion.latitude.toFixed(6), { shouldValidate: true, shouldDirty: true })
+      setValue('originLng', suggestion.longitude.toFixed(6), { shouldValidate: true, shouldDirty: true })
+      setOriginSuggestions([])
+      return
+    }
+
+    setValue('destinationLabel', suggestion.label, { shouldValidate: true, shouldDirty: true })
+    setValue('destinationLat', suggestion.latitude.toFixed(6), { shouldValidate: true, shouldDirty: true })
+    setValue('destinationLng', suggestion.longitude.toFixed(6), { shouldValidate: true, shouldDirty: true })
+    setDestinationSuggestions([])
+  }
+
+  function handleCreateOpenChange(open: boolean) {
+    if (open) {
+      setIsCreateOpen(true)
+      return
+    }
+    closeCreateForm()
   }
 
   async function calculateEstimate() {
@@ -768,21 +880,14 @@ export function RoutesPage() {
         </CardContent>
       </Card>
 
-      {isCreateOpen ? (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>Add route</CardTitle>
-                <CardDescription>Provide route coordinates and optional metadata.</CardDescription>
-              </div>
-              <Button type="button" variant="ghost" onClick={closeCreateForm}>
-                <X className="mr-2 h-4 w-4" />
-                Close
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
+      <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader>
+            <DialogTitle>Add route</DialogTitle>
+            <DialogDescription>Provide route coordinates and optional metadata.</DialogDescription>
+          </DialogHeader>
+
+          <div className="px-6 pb-6">
             <form className="grid gap-4 sm:grid-cols-2" onSubmit={onSubmit} noValidate>
               <div className="space-y-2">
                 <Label htmlFor="vehicleId">Vehicle</Label>
@@ -804,15 +909,77 @@ export function RoutesPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="originLabel">Origin Label</Label>
-                <Input id="originLabel" autoComplete="off" placeholder="Optional" {...register('originLabel')} />
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="originLabel">Origin</Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isSearchingOrigin}
+                    onClick={() => {
+                      void searchSuggestions('origin')
+                    }}
+                  >
+                    <Search className="mr-1 h-3.5 w-3.5" />
+                    {isSearchingOrigin ? 'Searching...' : 'Find'}
+                  </Button>
+                </div>
+                <Input id="originLabel" autoComplete="off" placeholder="Search place or address" {...register('originLabel')} />
                 {errors.originLabel ? <p className="text-sm text-destructive">{errors.originLabel.message}</p> : null}
+                {originSuggestions.length > 0 ? (
+                  <div className="max-h-40 overflow-auto rounded-md border border-border/80">
+                    <ul className="divide-y divide-border/70 text-sm">
+                      {originSuggestions.map((suggestion) => (
+                        <li key={`origin-${suggestion.label}-${suggestion.latitude}-${suggestion.longitude}`}>
+                          <button
+                            type="button"
+                            className="w-full px-3 py-2 text-left hover:bg-secondary/40"
+                            onClick={() => applySuggestion('origin', suggestion)}
+                          >
+                            {suggestion.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="destinationLabel">Destination Label</Label>
-                <Input id="destinationLabel" autoComplete="off" placeholder="Optional" {...register('destinationLabel')} />
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="destinationLabel">Destination</Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isSearchingDestination}
+                    onClick={() => {
+                      void searchSuggestions('destination')
+                    }}
+                  >
+                    <Search className="mr-1 h-3.5 w-3.5" />
+                    {isSearchingDestination ? 'Searching...' : 'Find'}
+                  </Button>
+                </div>
+                <Input id="destinationLabel" autoComplete="off" placeholder="Search place or address" {...register('destinationLabel')} />
                 {errors.destinationLabel ? <p className="text-sm text-destructive">{errors.destinationLabel.message}</p> : null}
+                {destinationSuggestions.length > 0 ? (
+                  <div className="max-h-40 overflow-auto rounded-md border border-border/80">
+                    <ul className="divide-y divide-border/70 text-sm">
+                      {destinationSuggestions.map((suggestion) => (
+                        <li key={`destination-${suggestion.label}-${suggestion.latitude}-${suggestion.longitude}`}>
+                          <button
+                            type="button"
+                            className="w-full px-3 py-2 text-left hover:bg-secondary/40"
+                            onClick={() => applySuggestion('destination', suggestion)}
+                          >
+                            {suggestion.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -837,6 +1004,65 @@ export function RoutesPage() {
                 <Label htmlFor="destinationLng">Destination Longitude</Label>
                 <Input id="destinationLng" type="number" inputMode="decimal" step="0.0001" {...register('destinationLng')} />
                 {errors.destinationLng ? <p className="text-sm text-destructive">{errors.destinationLng.message}</p> : null}
+                <p className="text-xs text-muted-foreground">Coordinates auto-fill after selecting a location, but remain editable.</p>
+              </div>
+
+              <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Origin map preview</Label>
+                  {originMapEmbedUrl && originMapViewUrl ? (
+                    <>
+                      <div className="overflow-hidden rounded-md border border-border/80">
+                        <iframe
+                          title="Origin location map"
+                          src={originMapEmbedUrl}
+                          className="h-52 w-full"
+                          loading="lazy"
+                        />
+                      </div>
+                      <a
+                        href={originMapViewUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-primary underline underline-offset-2"
+                      >
+                        Open origin in OpenStreetMap
+                      </a>
+                    </>
+                  ) : (
+                    <p className="rounded-md border border-dashed border-border/80 p-3 text-xs text-muted-foreground">
+                      Enter valid origin coordinates to preview the map.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Destination map preview</Label>
+                  {destinationMapEmbedUrl && destinationMapViewUrl ? (
+                    <>
+                      <div className="overflow-hidden rounded-md border border-border/80">
+                        <iframe
+                          title="Destination location map"
+                          src={destinationMapEmbedUrl}
+                          className="h-52 w-full"
+                          loading="lazy"
+                        />
+                      </div>
+                      <a
+                        href={destinationMapViewUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-primary underline underline-offset-2"
+                      >
+                        Open destination in OpenStreetMap
+                      </a>
+                    </>
+                  ) : (
+                    <p className="rounded-md border border-dashed border-border/80 p-3 text-xs text-muted-foreground">
+                      Enter valid destination coordinates to preview the map.
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -894,9 +1120,9 @@ export function RoutesPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

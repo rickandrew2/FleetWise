@@ -59,6 +59,18 @@ notifications:
     enabled: ${EMAIL_NOTIFICATIONS_ENABLED:true}
     from: ${EMAIL_FROM:noreply@fleetwise.local}
 
+location:
+  lookup:
+    provider: ${LOCATION_LOOKUP_PROVIDER:nominatim}
+    max-suggestions: ${LOCATION_LOOKUP_MAX_SUGGESTIONS:5}
+    user-agent: ${LOCATION_LOOKUP_USER_AGENT:FleetWise/1.0 (local-dev)}
+    nominatim-base-url: ${LOCATION_NOMINATIM_BASE_URL:https://nominatim.openstreetmap.org/search}
+
+google:
+  maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:}
+    geocode-base-url: ${GOOGLE_GEOCODE_BASE_URL:https://maps.googleapis.com/maps/api/geocode/json}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

@@ -24,6 +24,7 @@ import type {
   GenerateReportRequest,
   LoginRequest,
   LogQueryFilters,
+  LocationSuggestionResponse,
   MeResponse,
   ReportJobResponse,
   ReportType,
@@ -211,6 +212,12 @@ const routeEstimateSchema = z.object({
   currentPricePerLiter: z.number(),
   vehicleName: z.string(),
   fuelType: z.string(),
+})
+
+const locationSuggestionSchema = z.object({
+  label: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
 })
 
 const driverEfficiencyProfileSchema = z.object({
@@ -567,6 +574,14 @@ export async function routeEstimateRequest(payload: RouteEstimateRequest) {
   const safePayload = parseWithSchema(routeEstimatePayloadSchema, payload, 'route estimate payload')
   const { data } = await api.post<RouteEstimateResponse>('/api/routes/estimate', safePayload)
   return parseWithSchema(routeEstimateSchema, data, 'route estimate response')
+}
+
+export async function searchLocationSuggestionsRequest(query: string) {
+  const safeQuery = parseWithSchema(z.string().min(3).max(150), query, 'location query')
+  const { data } = await api.get<LocationSuggestionResponse[]>('/api/locations/search', {
+    params: { query: safeQuery },
+  })
+  return parseWithSchema(z.array(locationSuggestionSchema), data, 'location suggestions')
 }
 
 export async function driverEfficiencyProfileRequest(driverId: string) {
