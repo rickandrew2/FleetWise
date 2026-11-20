@@ -18,6 +18,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -74,9 +77,10 @@ class FuelPriceControllerIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         String managerToken = loginAndGetToken("manager@fleetwise.test", "StrongPass123");
+        LocalDate effectiveDate = LocalDate.now(ZoneId.of("Asia/Manila")).minusDays(1);
         String manualPayload = """
                 {
-                  "effectiveDate": "2026-04-08",
+                  "effectiveDate": "%s",
                   "source": "DOE Weekly Advisory",
                   "entries": [
                     {"fuelType": "DIESEL", "pricePerLiter": 70.00, "brand": "Shell"},
@@ -85,7 +89,7 @@ class FuelPriceControllerIntegrationTest {
                     {"fuelType": "GASOLINE_95", "pricePerLiter": 76.00, "brand": "Caltex"}
                   ]
                 }
-                """;
+                """.formatted(effectiveDate);
 
         mockMvc.perform(post("/api/fuel-prices/manual-update")
                 .header("Authorization", "Bearer " + managerToken)
