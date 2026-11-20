@@ -307,3 +307,10 @@ Allowed categories: [BUILD] [DB] [API/AUTH] [UI] [TYPE] [CONFIG] [OTHER]
 - **Fix**: Added role-aware vehicle endpoint selection with the role in the TanStack Query key, routed DRIVER users to Fuel Logs, omitted `driverId` from DRIVER creates, and required explicit DRIVER selection for privileged creates.
 - **Avoid**: Do not reuse a privileged collection query or identity-bearing payload across roles without making authorization scope explicit in both the request and cache key.
 - **Date**: 2026-11-20
+
+### [DB] Bind Instant explicitly in raw PostgreSQL integration-test SQL
+- **Symptom**: The PostgreSQL Testcontainers suite failed before evaluating a foreign key because the driver could not infer a SQL type for a raw `Instant` argument passed through `JdbcTemplate`.
+- **Root Cause**: Unlike entity persistence, the raw JDBC insert did not provide enough type information for the PostgreSQL driver to bind `Instant` reliably.
+- **Fix**: Converted raw test-fixture timestamp arguments with `Timestamp.from(Instant.now())`; the foreign-key assertion then exercised the intended database constraint.
+- **Avoid**: Do not pass `Instant` directly to raw PostgreSQL JDBC statements when an explicit JDBC timestamp type is required.
+- **Date**: 2026-11-20

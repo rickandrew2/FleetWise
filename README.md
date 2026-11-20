@@ -38,6 +38,23 @@ If you are starting implementation, begin there first:
 | `npm run build` | Build backend package and frontend production bundle. |
 | `npm run down` | Stop Docker Compose infrastructure services. |
 
+### Backend Test Suites
+
+The default backend suite uses an isolated in-memory H2 database and does not require Docker:
+
+```powershell
+.\mvnw.cmd test
+```
+
+The PostgreSQL integration suite uses Testcontainers with a disposable `postgis/postgis:15-3.4` container. It never uses `DB_URL`, development credentials, or the Docker Compose database:
+
+```powershell
+docker info
+.\mvnw.cmd -Ppostgres-it verify
+```
+
+On Linux and in GitHub Actions, use `./mvnw -Ppostgres-it verify`. The Maven profile skips the H2 Surefire suite and runs only `*PostgresIT` tests through Failsafe; CI runs the H2 and PostgreSQL suites as separate jobs.
+
 ### Java 25 Toolchain Requirement
 
 Builds enforce Java 25 and Maven 3.9+ in all environments.

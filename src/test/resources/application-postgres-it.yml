@@ -1,0 +1,30 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    clean-disabled: true
+  mvc:
+    log-request-details: false
+
+debug: false
+
+logging:
+  level:
+    org.hibernate.SQL: WARN
+    org.springframework.boot: INFO
+    org.springframework.web: INFO
+
+jwt:
+  secret: postgres-integration-test-secret-at-least-32-characters
+  expiration-ms: 86400000
+
+fuel-prices:
+  scheduler:
+    enabled: false
+
+notifications:
+  email:
+    enabled: false

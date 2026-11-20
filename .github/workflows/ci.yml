@@ -35,6 +35,30 @@ jobs:
       - name: Clean build and test backend
         run: bash ./mvnw --batch-mode --no-transfer-progress clean verify
 
+  backend-postgres:
+    name: Backend PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25 and Maven cache
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          mvn-toolchain-id: temurin_25
+          mvn-toolchain-vendor: temurin
+
+      - name: Verify Docker is available
+        run: docker info
+
+      - name: Run disposable PostgreSQL integration tests
+        run: bash ./mvnw --batch-mode --no-transfer-progress -Ppostgres-it verify
+
   frontend:
     name: Frontend (Node.js 22)
     runs-on: ubuntu-latest
