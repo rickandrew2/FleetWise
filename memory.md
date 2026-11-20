@@ -21,6 +21,34 @@ Allowed categories: [BUILD] [DB] [API/AUTH] [UI] [TYPE] [CONFIG] [OTHER]
 
 ## Known Lessons
 
+### [BUILD] Maven Wrapper only-script failed on ordinary Windows Maven cache
+- **Symptom**: `mvnw.cmd` failed before Maven started with `Cannot index into a null array` for a normal `.m2` directory.
+- **Root Cause**: Wrapper 3.3.4 indexed `(Get-Item $MAVEN_M2_PATH).Target[0]` even when `Target` was null for a non-link directory.
+- **Fix**: Regenerated the `only-script` wrapper with the official Maven Wrapper plugin, then made the Windows script check for a null or empty `Target` before indexing it.
+- **Avoid**: Do not assume filesystem entries expose a non-null link target; verify wrapper scripts on ordinary Windows directories.
+- **Date**: 2026-11-20
+
+### [OTHER] Rolling-window integration test used an expired fixed date
+- **Symptom**: The fuel-price history integration assertion failed because the response array was empty.
+- **Root Cause**: Its fixed effective date eventually fell outside the endpoint's six-month history window.
+- **Fix**: Generate the fixture date as yesterday in the same Manila timezone used by the service.
+- **Avoid**: Do not use fixed calendar dates for assertions against rolling time windows unless time itself is fixed in the test.
+- **Date**: 2026-11-20
+
+### [CONFIG] Integration tests called Open-Meteo over the network
+- **Symptom**: Route-creating integration tests issued real requests to `api.open-meteo.com`, making results dependent on network availability and upstream behavior.
+- **Root Cause**: The production `WeatherApiClient` remained active in the Spring test application context.
+- **Fix**: Provide a test-only primary `WeatherApiClient` stub that returns no weather result, plus an application-context assertion that verifies the stub is injected.
+- **Avoid**: Do not leave external HTTP clients live in integration tests that are intended to run deterministically in CI.
+- **Date**: 2026-11-20
+
+### [UI] Derived fallback array destabilized a memo dependency
+- **Symptom**: ESLint warned that `availableDrivers` could make a downstream `useMemo` dependency change on every render.
+- **Root Cause**: The fallback expression allocated a new array during every render.
+- **Fix**: Memoize the derived driver collection from the user-directory query, browsing permission, and current user.
+- **Avoid**: Do not place newly allocated arrays or objects in hook dependency lists when they can be derived inside a memo.
+- **Date**: 2026-11-20
+
 ### [CONFIG] Prompt frontmatter mode key deprecated
 - **Symptom**: Prompt file validation reported "The 'mode' attribute has been deprecated. Please rename it to 'agent'."
 - **Root Cause**: New prompt metadata schema no longer accepts `mode: agent`.

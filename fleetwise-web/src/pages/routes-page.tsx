@@ -285,15 +285,13 @@ export function RoutesPage() {
   }, [vehiclesQuery.data])
 
   const vehicles = vehiclesQuery.data ?? []
-  const availableDrivers: UserSummaryResponse[] = canBrowseUsers
-    ? (usersQuery.data && usersQuery.data.length > 0
-      ? usersQuery.data
-      : user
-        ? [{ id: user.userId, name: user.email, email: user.email, role: user.role }]
-        : [])
-    : user
-      ? [{ id: user.userId, name: user.email, email: user.email, role: user.role }]
-      : []
+  const availableDrivers = useMemo<UserSummaryResponse[]>(() => {
+    if (canBrowseUsers && usersQuery.data && usersQuery.data.length > 0) {
+      return usersQuery.data
+    }
+
+    return user ? [{ id: user.userId, name: user.email, email: user.email, role: user.role }] : []
+  }, [canBrowseUsers, user, usersQuery.data])
   const driverLabelById = useMemo(() => {
     const map = new Map<string, string>()
     availableDrivers.forEach((driver) => {

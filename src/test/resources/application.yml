@@ -10,6 +10,17 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  mvc:
+    log-request-details: false
+
+debug: false
+
+logging:
+  level:
+    org.hibernate.SQL: WARN
+    org.springframework.boot: INFO
+    org.springframework.web: INFO
+    org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor: WARN
 
 jwt:
   secret: this-is-a-test-jwt-secret-at-least-32-chars
