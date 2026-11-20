@@ -21,6 +21,13 @@ Allowed categories: [BUILD] [DB] [API/AUTH] [UI] [TYPE] [CONFIG] [OTHER]
 
 ## Known Lessons
 
+### [API/AUTH] Driver record ownership must come from the authenticated principal
+- **Symptom**: DRIVER-facing fuel and route creation accepted a client-supplied `driverId`, and vehicle selection was not restricted to the driver's assigned vehicles.
+- **Root Cause**: Role checks existed at controller boundaries, but record ownership and vehicle assignment were not enforced through one service-layer authorization policy.
+- **Fix**: Resolve DRIVER identity from the authenticated principal, require assigned-vehicle access for DRIVER creation and route estimates, require privileged creation to reference an actual DRIVER, and retain 404 for foreign resource IDs to avoid enumeration.
+- **Avoid**: Never use request identity fields as the authorization source or rely only on `@PreAuthorize` for resource ownership.
+- **Date**: 2026-11-20
+
 ### [BUILD] Maven Wrapper only-script failed on ordinary Windows Maven cache
 - **Symptom**: `mvnw.cmd` failed before Maven started with `Cannot index into a null array` for a normal `.m2` directory.
 - **Root Cause**: Wrapper 3.3.4 indexed `(Get-Item $MAVEN_M2_PATH).Target[0]` even when `Target` was null for a non-link directory.

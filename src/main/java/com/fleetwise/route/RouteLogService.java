@@ -1,6 +1,7 @@
 package com.fleetwise.route;
 
 import com.fleetwise.alert.AlertService;
+import com.fleetwise.auth.FleetAuthorizationService;
 import com.fleetwise.fuelprice.FuelPriceService;
 import com.fleetwise.fuelprice.FuelPriceType;
 import com.fleetwise.fuelprice.dto.FuelPriceCurrentResponse;
@@ -12,7 +13,6 @@ import com.fleetwise.route.dto.RouteLogResponse;
 import com.fleetwise.route.dto.RouteLogStatsResponse;
 import com.fleetwise.route.dto.RouteLogUpsertRequest;
 import com.fleetwise.user.User;
-import com.fleetwise.user.UserRepository;
 import com.fleetwise.user.UserRole;
 import com.fleetwise.vehicle.Vehicle;
 import com.fleetwise.vehicle.VehicleRepository;
@@ -20,6 +20,7 @@ import com.fleetwise.weather.RouteWeatherEnrichmentService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,12 +41,12 @@ public class RouteLogService {
 
     private final RouteLogRepository routeLogRepository;
     private final VehicleRepository vehicleRepository;
-    private final UserRepository userRepository;
     private final FuelLogRepository fuelLogRepository;
     private final RouteDistanceCalculator routeDistanceCalculator;
     private final AlertService alertService;
     private final FuelPriceService fuelPriceService;
     private final RouteWeatherEnrichmentService routeWeatherEnrichmentService;
+    private final FleetAuthorizationService fleetAuthorizationService;
 
     @Transactional(readOnly = true)
     public List<RouteLogResponse> getRouteLogs(String currentEmail,
@@ -53,7 +54,8 @@ public class RouteLogService {
             UUID driverId,
             LocalDate startDate,
             LocalDate endDate) {
-        User currentUser = getCurrentUser(currentEmail);
+        validateDateRange(startDate, endDate);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
 
         return routeLogRepository.findFiltered(vehicleId, effectiveDriverId, startDate, endDate)
@@ -64,7 +66,7 @@ public class RouteLogService {
 
     @Transactional(readOnly = true)
     public RouteLogResponse getRouteLogById(String currentEmail, UUID id) {
-        User currentUser = getCurrentUser(currentEmail);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
 
         RouteLog routeLog;
         if (currentUser.getRole() == UserRole.DRIVER) {
@@ -80,7 +82,7 @@ public class RouteLogService {
 
     @Transactional(readOnly = true)
     public List<RouteLogResponse> getTopInefficientRoutes(String currentEmail, UUID driverId, Integer limit) {
-        User currentUser = getCurrentUser(currentEmail);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
         int safeLimit = sanitizeLimit(limit);
 
@@ -90,33 +92,35 @@ public class RouteLogService {
                 .toList();
     }
 
-            @Transactional(readOnly = true)
-            public RouteEstimateResponse estimateRoute(String currentEmail, RouteEstimateRequest request) {
-            getCurrentUser(currentEmail);
+    @Transactional(readOnly = true)
+    public RouteEstimateResponse estimateRoute(String currentEmail, RouteEstimateRequest request) {
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
 
-            Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
+        Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
                 .orElseThrow(() -> new EntityNotFoundException("Vehicle not found"));
+        fleetAuthorizationService.requireAssignedVehicleAccess(currentUser, vehicle);
 
-            RouteDistanceCalculator.DistanceResult distanceResult = routeDistanceCalculator.calculate(
+        RouteDistanceCalculator.DistanceResult distanceResult = routeDistanceCalculator.calculate(
                 request.originLat(),
                 request.originLng(),
                 request.destinationLat(),
                 request.destinationLng());
 
-            BigDecimal distanceKm = toDecimal(distanceResult.distanceKm(), 2);
-            BigDecimal expectedFuelLiters = calculateExpectedFuel(distanceKm, vehicle.getCombinedMpg());
+        BigDecimal distanceKm = toDecimal(distanceResult.distanceKm(), 2);
+        BigDecimal expectedFuelLiters = calculateExpectedFuel(distanceKm, vehicle.getCombinedMpg());
 
-            FuelPriceType fuelType = FuelPriceType.fromVehicleFuelType(vehicle.getFuelType())
+        FuelPriceType fuelType = FuelPriceType.fromVehicleFuelType(vehicle.getFuelType())
                 .orElseThrow(() -> new IllegalStateException("Vehicle fuel type is not mapped to known fuel prices"));
-            FuelPriceCurrentResponse currentPrice = fuelPriceService.getCurrentPrice(fuelType);
-            BigDecimal currentPricePerLiter = BigDecimal.valueOf(currentPrice.pricePerLiter()).setScale(2, RoundingMode.HALF_UP);
+        FuelPriceCurrentResponse currentPrice = fuelPriceService.getCurrentPrice(fuelType);
+        BigDecimal currentPricePerLiter = BigDecimal.valueOf(currentPrice.pricePerLiter()).setScale(2,
+                RoundingMode.HALF_UP);
 
-            BigDecimal estimatedCost = null;
-            if (expectedFuelLiters != null) {
-                estimatedCost = expectedFuelLiters.multiply(currentPricePerLiter).setScale(2, RoundingMode.HALF_UP);
-            }
+        BigDecimal estimatedCost = null;
+        if (expectedFuelLiters != null) {
+            estimatedCost = expectedFuelLiters.multiply(currentPricePerLiter).setScale(2, RoundingMode.HALF_UP);
+        }
 
-            return new RouteEstimateResponse(
+        return new RouteEstimateResponse(
                 toDouble(distanceKm),
                 distanceResult.estimatedDurationMin(),
                 toDouble(expectedFuelLiters),
@@ -124,46 +128,44 @@ public class RouteLogService {
                 currentPrice.pricePerLiter(),
                 vehicleName(vehicle),
                 fuelType.displayName());
-            }
+    }
 
-            @Transactional(readOnly = true)
-            public DriverEfficiencyProfileResponse getDriverEfficiencyProfile(String currentEmail, UUID driverId) {
-            User currentUser = getCurrentUser(currentEmail);
-            UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
-            if (effectiveDriverId == null) {
-                throw new IllegalArgumentException("driverId is required");
-            }
+    @Transactional(readOnly = true)
+    public DriverEfficiencyProfileResponse getDriverEfficiencyProfile(String currentEmail, UUID driverId) {
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
+        UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
+        if (effectiveDriverId == null) {
+            throw new IllegalArgumentException("driverId is required");
+        }
 
-            LocalDate startDate = LocalDate.now(MANILA_ZONE).minusDays(30);
-            List<RouteLog> logs = routeLogRepository.findEfficiencyLogsForDriverSince(effectiveDriverId, startDate, null);
+        LocalDate startDate = LocalDate.now(MANILA_ZONE).minusDays(30);
+        List<RouteLog> logs = routeLogRepository.findEfficiencyLogsForDriverSince(effectiveDriverId, startDate, null);
 
-            List<BigDecimal> scores = logs.stream()
+        List<BigDecimal> scores = logs.stream()
                 .map(RouteLog::getEfficiencyScore)
                 .filter(score -> score != null)
                 .toList();
 
-            BigDecimal avgScore = calculateAverage(scores);
-            BigDecimal stdDev = calculateStdDev(scores, avgScore);
+        BigDecimal avgScore = calculateAverage(scores);
+        BigDecimal stdDev = calculateStdDev(scores, avgScore);
 
-            return new DriverEfficiencyProfileResponse(
+        return new DriverEfficiencyProfileResponse(
                 effectiveDriverId,
                 toDouble(avgScore),
                 toDouble(stdDev),
                 scores.size(),
                 calculateTrend(logs));
-            }
+    }
 
     @Transactional
     public RouteLogResponse createRouteLog(String currentEmail, RouteLogUpsertRequest request) {
-        User currentUser = getCurrentUser(currentEmail);
-
-        Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
-                .orElseThrow(() -> new EntityNotFoundException("Vehicle not found"));
-
-        UUID effectiveDriverId = resolveDriverForCreate(currentUser, request.driverId());
-        if (!userRepository.existsById(effectiveDriverId)) {
-            throw new EntityNotFoundException("Driver not found");
-        }
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
+        Vehicle vehicle = fleetAuthorizationService.requireVehicleForRecordCreation(
+                currentUser,
+                request.vehicleId());
+        UUID effectiveDriverId = fleetAuthorizationService.resolveDriverForRecordCreation(
+                currentUser,
+                request.driverId());
 
         RouteDistanceCalculator.DistanceResult distanceResult = routeDistanceCalculator.calculate(
                 request.originLat(),
@@ -195,10 +197,10 @@ public class RouteLogService {
         RouteLog savedRouteLog = routeLogRepository.save(routeLog);
         alertService.checkRouteLog(savedRouteLog);
         routeWeatherEnrichmentService.enrichRouteWeatherAsync(
-            savedRouteLog.getId(),
-            request.originLat(),
-            request.originLng(),
-            request.tripDate());
+                savedRouteLog.getId(),
+                request.originLat(),
+                request.originLng(),
+                request.tripDate());
 
         return toResponse(savedRouteLog);
     }
@@ -217,7 +219,8 @@ public class RouteLogService {
             UUID driverId,
             LocalDate startDate,
             LocalDate endDate) {
-        User currentUser = getCurrentUser(currentEmail);
+        validateDateRange(startDate, endDate);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
 
         List<RouteLog> logs = routeLogRepository.findFiltered(vehicleId, effectiveDriverId, startDate, endDate);
@@ -246,33 +249,20 @@ public class RouteLogService {
         return new RouteLogStatsResponse(totalTrips, totalDistance.doubleValue(), averageEfficiency);
     }
 
-    private User getCurrentUser(String email) {
-        return userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new EntityNotFoundException("Current user not found"));
-    }
-
     private UUID resolveDriverFilter(User currentUser, UUID requestedDriverId) {
         if (currentUser.getRole() == UserRole.DRIVER) {
             if (requestedDriverId != null && !requestedDriverId.equals(currentUser.getId())) {
-                throw new IllegalArgumentException("Drivers can only access their own route logs");
+                throw new AccessDeniedException("Access denied");
             }
             return currentUser.getId();
         }
         return requestedDriverId;
     }
 
-    private UUID resolveDriverForCreate(User currentUser, UUID requestedDriverId) {
-        if (currentUser.getRole() == UserRole.DRIVER) {
-            if (requestedDriverId != null && !requestedDriverId.equals(currentUser.getId())) {
-                throw new IllegalArgumentException("Drivers can only create their own route logs");
-            }
-            return currentUser.getId();
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("startDate must be on or before endDate");
         }
-
-        if (requestedDriverId == null) {
-            return currentUser.getId();
-        }
-        return requestedDriverId;
     }
 
     private BigDecimal resolveActualFuelUsed(RouteLogUpsertRequest request, UUID driverId) {

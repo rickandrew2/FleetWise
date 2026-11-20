@@ -77,7 +77,7 @@ class RouteLogControllerIntegrationTest {
                 managerUser = seedUser("manager@fleetwise.test", UserRole.FLEET_MANAGER);
                 driverUser = seedUser("driver@fleetwise.test", UserRole.DRIVER);
                 secondDriverUser = seedUser("driver2@fleetwise.test", UserRole.DRIVER);
-                vehicle = seedVehicle();
+                vehicle = seedVehicle("ROUTE-001", driverUser.getId());
                 seedFuelLog(vehicle, driverUser, LocalDate.of(2026, 4, 11), new BigDecimal("18.00"));
                 seedFuelPrice(FuelPriceType.DIESEL, "70.00", LocalDate.of(2026, 4, 10));
         }
@@ -107,7 +107,7 @@ class RouteLogControllerIntegrationTest {
                                 .header("Authorization", "Bearer " + driverToken)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(forbiddenDriverPayload))
-                                .andExpect(status().isBadRequest());
+                                .andExpect(status().isForbidden());
 
                 String driverPayload = """
                                 {
@@ -188,25 +188,25 @@ class RouteLogControllerIntegrationTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$[0].driverId").value(driverUser.getId().toString()));
 
-                                                                String estimatePayload = """
-                                                                                                                                {
-                                                                                                                                        "vehicleId": "%s",
-                                                                                                                                        "originLat": 13.7565,
-                                                                                                                                        "originLng": 121.0583,
-                                                                                                                                        "destinationLat": 13.9411,
-                                                                                                                                        "destinationLng": 121.1636
-                                                                                                                                }
-                                                                                                                                """.formatted(vehicle.getId());
+                String estimatePayload = """
+                                {
+                                        "vehicleId": "%s",
+                                        "originLat": 13.7565,
+                                        "originLng": 121.0583,
+                                        "destinationLat": 13.9411,
+                                        "destinationLng": 121.1636
+                                }
+                                """.formatted(vehicle.getId());
 
-                                                                mockMvc.perform(post("/api/routes/estimate")
-                                                                                                                                .header("Authorization", "Bearer " + managerToken)
-                                                                                                                                .contentType(MediaType.APPLICATION_JSON)
-                                                                                                                                .content(estimatePayload))
-                                                                                                                                .andExpect(status().isOk())
-                                                                                                                                .andExpect(jsonPath("$.distanceKm").isNumber())
-                                                                                                                                .andExpect(jsonPath("$.durationMin").isNumber())
-                                                                                                                                .andExpect(jsonPath("$.currentPricePerLiter").value(70.0))
-                                                                                                                                .andExpect(jsonPath("$.vehicleName").value("ROUTE-001 • Toyota Hilux"));
+                mockMvc.perform(post("/api/routes/estimate")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(estimatePayload))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.distanceKm").isNumber())
+                                .andExpect(jsonPath("$.durationMin").isNumber())
+                                .andExpect(jsonPath("$.currentPricePerLiter").value(70.0))
+                                .andExpect(jsonPath("$.vehicleName").value("ROUTE-001 • Toyota Hilux"));
 
                 mockMvc.perform(get("/api/routes/" + managerRouteLogId)
                                 .header("Authorization", "Bearer " + driverToken))
@@ -222,6 +222,97 @@ class RouteLogControllerIntegrationTest {
                                 .andExpect(status().isNoContent());
         }
 
+        @Test
+        void shouldRejectDriverAccessToUnassignedVehicleAndCrossDriverFilters() throws Exception {
+                Vehicle secondDriverVehicle = seedVehicle("ROUTE-002", secondDriverUser.getId());
+                String driverToken = loginAndGetToken(driverUser.getEmail(), "StrongPass123");
+
+                String routePayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "tripDate": "2026-04-11",
+                                  "originLat": 13.7565,
+                                  "originLng": 121.0583,
+                                  "destinationLat": 13.9411,
+                                  "destinationLng": 121.1636
+                                }
+                                """.formatted(secondDriverVehicle.getId());
+
+                mockMvc.perform(post("/api/routes")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(routePayload))
+                                .andExpect(status().isForbidden());
+
+                String estimatePayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "originLat": 13.7565,
+                                  "originLng": 121.0583,
+                                  "destinationLat": 13.9411,
+                                  "destinationLng": 121.1636
+                                }
+                                """.formatted(secondDriverVehicle.getId());
+
+                mockMvc.perform(post("/api/routes/estimate")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(estimatePayload))
+                                .andExpect(status().isForbidden());
+
+                mockMvc.perform(get("/api/routes")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .param("driverId", secondDriverUser.getId().toString()))
+                                .andExpect(status().isForbidden());
+
+                mockMvc.perform(get("/api/routes/stats")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .param("startDate", "2026-04-12")
+                                .param("endDate", "2026-04-11"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.message").value("startDate must be on or before endDate"));
+        }
+
+        @Test
+        void shouldRequireManagerToSelectAnActualDriverForRouteCreation() throws Exception {
+                String managerToken = loginAndGetToken(managerUser.getEmail(), "StrongPass123");
+
+                String missingDriverPayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "tripDate": "2026-04-12",
+                                  "originLat": 13.7565,
+                                  "originLng": 121.0583,
+                                  "destinationLat": 13.9411,
+                                  "destinationLng": 121.1636
+                                }
+                                """.formatted(vehicle.getId());
+
+                mockMvc.perform(post("/api/routes")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(missingDriverPayload))
+                                .andExpect(status().isBadRequest());
+
+                String wrongRolePayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "driverId": "%s",
+                                  "tripDate": "2026-04-12",
+                                  "originLat": 13.7565,
+                                  "originLng": 121.0583,
+                                  "destinationLat": 13.9411,
+                                  "destinationLng": 121.1636
+                                }
+                                """.formatted(vehicle.getId(), managerUser.getId());
+
+                mockMvc.perform(post("/api/routes")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(wrongRolePayload))
+                                .andExpect(status().isBadRequest());
+        }
+
         private User seedUser(String email, UserRole role) {
                 User user = new User();
                 user.setName(role.name());
@@ -231,15 +322,16 @@ class RouteLogControllerIntegrationTest {
                 return userRepository.save(user);
         }
 
-        private Vehicle seedVehicle() {
+        private Vehicle seedVehicle(String plateNumber, UUID assignedDriverId) {
                 Vehicle seededVehicle = new Vehicle();
-                seededVehicle.setPlateNumber("ROUTE-001");
+                seededVehicle.setPlateNumber(plateNumber);
                 seededVehicle.setMake("Toyota");
                 seededVehicle.setModel("Hilux");
                 seededVehicle.setYear(2022);
                 seededVehicle.setFuelType("DIESEL");
                 seededVehicle.setTankCapacityLiters(new BigDecimal("70.00"));
                 seededVehicle.setCombinedMpg(new BigDecimal("25.00"));
+                seededVehicle.setAssignedDriverId(assignedDriverId);
                 return vehicleRepository.save(seededVehicle);
         }
 

@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +41,12 @@ public class VehicleController {
     @PreAuthorize("hasAnyRole('ADMIN','FLEET_MANAGER')")
     public VehicleResponse createVehicle(@Valid @RequestBody VehicleUpsertRequest request) {
         return vehicleService.createVehicle(request);
+    }
+
+    @GetMapping("/assigned")
+    @PreAuthorize("hasRole('DRIVER')")
+    public List<VehicleResponse> getAssignedVehicles(Authentication authentication) {
+        return vehicleService.getAssignedVehicles(authentication.getName());
     }
 
     @GetMapping("/{id}")

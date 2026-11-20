@@ -114,7 +114,7 @@ class AlertControllerIntegrationTest {
                 mockMvc.perform(get("/api/alerts")
                                 .header("Authorization", "Bearer " + driverToken)
                                 .param("driverId", secondDriverUser.getId().toString()))
-                                .andExpect(status().isBadRequest());
+                                .andExpect(status().isForbidden());
 
                 String managerToken = loginAndGetToken(managerUser.getEmail(), "StrongPass123");
 
@@ -184,6 +184,7 @@ class AlertControllerIntegrationTest {
                 seededVehicle.setFuelType("DIESEL");
                 seededVehicle.setTankCapacityLiters(new BigDecimal("70.00"));
                 seededVehicle.setCombinedMpg(new BigDecimal("25.00"));
+                seededVehicle.setAssignedDriverId(driverUser.getId());
                 return vehicleRepository.save(seededVehicle);
         }
 

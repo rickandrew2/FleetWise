@@ -16,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,14 +50,19 @@ class VehicleControllerIntegrationTest {
         @Autowired
         private PasswordEncoder passwordEncoder;
 
+        private User managerUser;
+        private User driverUser;
+        private User secondDriverUser;
+
         @BeforeEach
         void setUp() {
                 routeLogRepository.deleteAll();
                 fuelLogRepository.deleteAll();
                 vehicleRepository.deleteAll();
                 userRepository.deleteAll();
-                seedUser("manager@fleetwise.test", UserRole.FLEET_MANAGER);
-                seedUser("driver@fleetwise.test", UserRole.DRIVER);
+                managerUser = seedUser("manager@fleetwise.test", UserRole.FLEET_MANAGER);
+                driverUser = seedUser("driver@fleetwise.test", UserRole.DRIVER);
+                secondDriverUser = seedUser("driver2@fleetwise.test", UserRole.DRIVER);
                 seedUser("admin@fleetwise.test", UserRole.ADMIN);
         }
 
@@ -142,13 +149,74 @@ class VehicleControllerIntegrationTest {
                                 .andExpect(status().isNoContent());
         }
 
-        private void seedUser(String email, UserRole role) {
+        @Test
+        void shouldReturnOnlyVehiclesAssignedToAuthenticatedDriver() throws Exception {
+                seedVehicle("DRV-001", driverUser.getId());
+                seedVehicle("DRV-002", secondDriverUser.getId());
+                seedVehicle("UNASSIGNED", null);
+
+                String driverToken = loginAndGetToken(driverUser.getEmail(), "StrongPass123");
+                mockMvc.perform(get("/api/vehicles/assigned")
+                                .header("Authorization", "Bearer " + driverToken))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].plateNumber").value("DRV-001"))
+                                .andExpect(jsonPath("$[0].assignedDriverId").value(driverUser.getId().toString()));
+
+                String managerToken = loginAndGetToken(managerUser.getEmail(), "StrongPass123");
+                mockMvc.perform(get("/api/vehicles/assigned")
+                                .header("Authorization", "Bearer " + managerToken))
+                                .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void shouldRejectVehicleAssignmentToMissingOrNonDriverUser() throws Exception {
+                String managerToken = loginAndGetToken(managerUser.getEmail(), "StrongPass123");
+
+                mockMvc.perform(post("/api/vehicles")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(vehiclePayload("ROLE-001", managerUser.getId())))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.message").value("driverId must reference a DRIVER account"));
+
+                mockMvc.perform(post("/api/vehicles")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(vehiclePayload("MISSING-001", UUID.randomUUID())))
+                                .andExpect(status().isNotFound())
+                                .andExpect(jsonPath("$.message").value("Driver not found"));
+        }
+
+        private User seedUser(String email, UserRole role) {
                 User user = new User();
                 user.setName(role.name());
                 user.setEmail(email);
                 user.setPasswordHash(passwordEncoder.encode("StrongPass123"));
                 user.setRole(role);
-                userRepository.save(user);
+                return userRepository.save(user);
+        }
+
+        private Vehicle seedVehicle(String plateNumber, UUID assignedDriverId) {
+                Vehicle vehicle = new Vehicle();
+                vehicle.setPlateNumber(plateNumber);
+                vehicle.setMake("Toyota");
+                vehicle.setModel("Hilux");
+                vehicle.setYear(2022);
+                vehicle.setAssignedDriverId(assignedDriverId);
+                return vehicleRepository.save(vehicle);
+        }
+
+        private String vehiclePayload(String plateNumber, UUID assignedDriverId) {
+                return """
+                                {
+                                  "plateNumber": "%s",
+                                  "make": "Toyota",
+                                  "model": "Hilux",
+                                  "year": 2022,
+                                  "assignedDriverId": "%s"
+                                }
+                                """.formatted(plateNumber, assignedDriverId);
         }
 
         private String loginAndGetToken(String email, String password) throws Exception {

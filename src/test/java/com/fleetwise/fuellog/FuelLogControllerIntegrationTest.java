@@ -68,7 +68,7 @@ class FuelLogControllerIntegrationTest {
                 managerUser = seedUser("manager@fleetwise.test", UserRole.FLEET_MANAGER);
                 driverUser = seedUser("driver@fleetwise.test", UserRole.DRIVER);
                 secondDriverUser = seedUser("driver2@fleetwise.test", UserRole.DRIVER);
-                vehicle = seedVehicle();
+                vehicle = seedVehicle("FUEL-001", driverUser.getId());
         }
 
         @Test
@@ -97,7 +97,8 @@ class FuelLogControllerIntegrationTest {
                                 .header("Authorization", "Bearer " + driverToken)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(forbiddenDriverPayload))
-                                .andExpect(status().isBadRequest());
+                                .andExpect(status().isForbidden())
+                                .andExpect(jsonPath("$.message").value("Access denied"));
 
                 String driverPayload = """
                                 {
@@ -180,6 +181,80 @@ class FuelLogControllerIntegrationTest {
                                 .andExpect(status().isNoContent());
         }
 
+        @Test
+        void shouldRejectUnassignedVehicleCrossDriverFilterAndInvalidDateRange() throws Exception {
+                Vehicle secondDriverVehicle = seedVehicle("FUEL-002", secondDriverUser.getId());
+                String driverToken = loginAndGetToken(driverUser.getEmail(), "StrongPass123");
+
+                String unassignedVehiclePayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "driverId": "%s",
+                                  "logDate": "2026-04-09",
+                                  "litersFilled": 20.0,
+                                  "pricePerLiter": 65.5
+                                }
+                                """.formatted(secondDriverVehicle.getId(), driverUser.getId());
+
+                mockMvc.perform(post("/api/fuel-logs")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(unassignedVehiclePayload))
+                                .andExpect(status().isForbidden())
+                                .andExpect(jsonPath("$.message").value("Access denied"));
+
+                mockMvc.perform(get("/api/fuel-logs")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .param("driverId", secondDriverUser.getId().toString()))
+                                .andExpect(status().isForbidden());
+
+                mockMvc.perform(get("/api/fuel-logs")
+                                .header("Authorization", "Bearer " + driverToken)
+                                .param("startDate", "2026-04-10")
+                                .param("endDate", "2026-04-09"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.message").value("startDate must be on or before endDate"));
+        }
+
+        @Test
+        void shouldRequireManagerToSelectAnActualDriver() throws Exception {
+                String managerToken = loginAndGetToken(managerUser.getEmail(), "StrongPass123");
+
+                String missingDriverPayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "logDate": "2026-04-09",
+                                  "litersFilled": 20.0,
+                                  "pricePerLiter": 65.5
+                                }
+                                """.formatted(vehicle.getId());
+
+                mockMvc.perform(post("/api/fuel-logs")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(missingDriverPayload))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.message")
+                                                .value("driverId is required for manager or administrator creation"));
+
+                String wrongRolePayload = """
+                                {
+                                  "vehicleId": "%s",
+                                  "driverId": "%s",
+                                  "logDate": "2026-04-09",
+                                  "litersFilled": 20.0,
+                                  "pricePerLiter": 65.5
+                                }
+                                """.formatted(vehicle.getId(), managerUser.getId());
+
+                mockMvc.perform(post("/api/fuel-logs")
+                                .header("Authorization", "Bearer " + managerToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(wrongRolePayload))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.message").value("driverId must reference a DRIVER account"));
+        }
+
         private User seedUser(String email, UserRole role) {
                 User user = new User();
                 user.setName(role.name());
@@ -189,14 +264,15 @@ class FuelLogControllerIntegrationTest {
                 return userRepository.save(user);
         }
 
-        private Vehicle seedVehicle() {
+        private Vehicle seedVehicle(String plateNumber, UUID assignedDriverId) {
                 Vehicle vehicle = new Vehicle();
-                vehicle.setPlateNumber("FUEL-001");
+                vehicle.setPlateNumber(plateNumber);
                 vehicle.setMake("Toyota");
                 vehicle.setModel("Hilux");
                 vehicle.setYear(2022);
                 vehicle.setFuelType("DIESEL");
                 vehicle.setTankCapacityLiters(new BigDecimal("70.00"));
+                vehicle.setAssignedDriverId(assignedDriverId);
                 return vehicleRepository.save(vehicle);
         }
 

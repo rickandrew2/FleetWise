@@ -1,15 +1,15 @@
 package com.fleetwise.fuellog;
 
 import com.fleetwise.alert.AlertService;
+import com.fleetwise.auth.FleetAuthorizationService;
 import com.fleetwise.fuellog.dto.FuelLogResponse;
 import com.fleetwise.fuellog.dto.FuelLogStatsResponse;
 import com.fleetwise.fuellog.dto.FuelLogUpsertRequest;
 import com.fleetwise.user.User;
-import com.fleetwise.user.UserRepository;
 import com.fleetwise.user.UserRole;
-import com.fleetwise.vehicle.VehicleRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +24,8 @@ import java.util.UUID;
 public class FuelLogService {
 
     private final FuelLogRepository fuelLogRepository;
-    private final VehicleRepository vehicleRepository;
-    private final UserRepository userRepository;
     private final AlertService alertService;
+    private final FleetAuthorizationService fleetAuthorizationService;
 
     @Transactional(readOnly = true)
     public List<FuelLogResponse> getFuelLogs(String currentEmail,
@@ -34,7 +33,8 @@ public class FuelLogService {
             UUID driverId,
             LocalDate startDate,
             LocalDate endDate) {
-        User currentUser = getCurrentUser(currentEmail);
+        validateDateRange(startDate, endDate);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
 
         return fuelLogRepository.findFiltered(vehicleId, effectiveDriverId, startDate, endDate)
@@ -45,7 +45,7 @@ public class FuelLogService {
 
     @Transactional(readOnly = true)
     public FuelLogResponse getFuelLogById(String currentEmail, UUID id) {
-        User currentUser = getCurrentUser(currentEmail);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
 
         FuelLog fuelLog;
         if (currentUser.getRole() == UserRole.DRIVER) {
@@ -61,16 +61,11 @@ public class FuelLogService {
 
     @Transactional
     public FuelLogResponse createFuelLog(String currentEmail, FuelLogUpsertRequest request) {
-        User currentUser = getCurrentUser(currentEmail);
-
-        if (!vehicleRepository.existsById(request.vehicleId())) {
-            throw new EntityNotFoundException("Vehicle not found");
-        }
-
-        UUID effectiveDriverId = resolveDriverForCreate(currentUser, request.driverId());
-        if (!userRepository.existsById(effectiveDriverId)) {
-            throw new EntityNotFoundException("Driver not found");
-        }
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
+        fleetAuthorizationService.requireVehicleForRecordCreation(currentUser, request.vehicleId());
+        UUID effectiveDriverId = fleetAuthorizationService.resolveDriverForRecordCreation(
+                currentUser,
+                request.driverId());
 
         BigDecimal litersFilled = toMoney(request.litersFilled());
         BigDecimal pricePerLiter = toMoney(request.pricePerLiter());
@@ -109,7 +104,8 @@ public class FuelLogService {
             UUID driverId,
             LocalDate startDate,
             LocalDate endDate) {
-        User currentUser = getCurrentUser(currentEmail);
+        validateDateRange(startDate, endDate);
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
 
         List<FuelLog> logs = fuelLogRepository.findFiltered(vehicleId, effectiveDriverId, startDate, endDate);
@@ -133,33 +129,20 @@ public class FuelLogService {
         return new FuelLogStatsResponse(totalLogs, totalCost.doubleValue(), avgLiters.doubleValue());
     }
 
-    private User getCurrentUser(String email) {
-        return userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new EntityNotFoundException("Current user not found"));
-    }
-
     private UUID resolveDriverFilter(User currentUser, UUID requestedDriverId) {
         if (currentUser.getRole() == UserRole.DRIVER) {
             if (requestedDriverId != null && !requestedDriverId.equals(currentUser.getId())) {
-                throw new IllegalArgumentException("Drivers can only access their own fuel logs");
+                throw new AccessDeniedException("Access denied");
             }
             return currentUser.getId();
         }
         return requestedDriverId;
     }
 
-    private UUID resolveDriverForCreate(User currentUser, UUID requestedDriverId) {
-        if (currentUser.getRole() == UserRole.DRIVER) {
-            if (requestedDriverId != null && !requestedDriverId.equals(currentUser.getId())) {
-                throw new IllegalArgumentException("Drivers can only create their own fuel logs");
-            }
-            return currentUser.getId();
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("startDate must be on or before endDate");
         }
-
-        if (requestedDriverId == null) {
-            return currentUser.getId();
-        }
-        return requestedDriverId;
     }
 
     private FuelLogResponse toResponse(FuelLog fuelLog) {

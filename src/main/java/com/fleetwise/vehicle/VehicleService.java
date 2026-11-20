@@ -1,10 +1,13 @@
 package com.fleetwise.vehicle;
 
+import com.fleetwise.auth.FleetAuthorizationService;
 import com.fleetwise.fuelprice.FuelPriceType;
 import com.fleetwise.fuellog.FuelLog;
 import com.fleetwise.fuellog.FuelLogRepository;
 import com.fleetwise.route.RouteLog;
 import com.fleetwise.route.RouteLogRepository;
+import com.fleetwise.user.User;
+import com.fleetwise.user.UserRole;
 import com.fleetwise.vehicle.dto.EpaLookupRequest;
 import com.fleetwise.vehicle.dto.EpaVehicleOption;
 import com.fleetwise.vehicle.dto.FuelEconomyVehicleData;
@@ -14,6 +17,7 @@ import com.fleetwise.vehicle.dto.VehicleUpsertRequest;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -29,10 +33,23 @@ public class VehicleService {
     private final FuelEconomyApiClient fuelEconomyApiClient;
     private final FuelLogRepository fuelLogRepository;
     private final RouteLogRepository routeLogRepository;
+    private final FleetAuthorizationService fleetAuthorizationService;
 
     @Transactional(readOnly = true)
     public List<VehicleResponse> getAllVehicles() {
         return vehicleRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<VehicleResponse> getAssignedVehicles(String currentEmail) {
+        User currentUser = fleetAuthorizationService.requireCurrentUser(currentEmail);
+        if (currentUser.getRole() != UserRole.DRIVER) {
+            throw new AccessDeniedException("Access denied");
+        }
+        return vehicleRepository.findAllByAssignedDriverIdOrderByPlateNumberAsc(currentUser.getId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -138,6 +155,9 @@ public class VehicleService {
     }
 
     private void applyRequest(Vehicle vehicle, VehicleUpsertRequest request, String normalizedPlate) {
+        if (request.assignedDriverId() != null) {
+            fleetAuthorizationService.requireDriverAccount(request.assignedDriverId());
+        }
         vehicle.setPlateNumber(normalizedPlate);
         vehicle.setMake(request.make().trim());
         vehicle.setModel(request.model().trim());

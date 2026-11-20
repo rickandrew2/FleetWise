@@ -14,6 +14,7 @@ import com.fleetwise.vehicle.VehicleRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -255,7 +256,7 @@ public class AlertService {
     private UUID resolveDriverFilter(User currentUser, UUID requestedDriverId) {
         if (currentUser.getRole() == UserRole.DRIVER) {
             if (requestedDriverId != null && !requestedDriverId.equals(currentUser.getId())) {
-                throw new IllegalArgumentException("Drivers can only access their own alerts");
+                throw new AccessDeniedException("Access denied");
             }
             return currentUser.getId();
         }
