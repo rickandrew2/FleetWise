@@ -29,6 +29,9 @@ public class Alert {
     @Column(name = "driver_id")
     private UUID driverId;
 
+    @Column(name = "maintenance_schedule_id")
+    private UUID maintenanceScheduleId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "alert_type", nullable = false, length = 40)
     private AlertType alertType;
@@ -47,6 +50,12 @@ public class Alert {
 
     @Column(name = "triggered_at", nullable = false, updatable = false)
     private Instant triggeredAt;
+
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+    @Column(name = "deduplication_key", unique = true, length = 180)
+    private String deduplicationKey;
 
     @PrePersist
     public void prePersist() {
