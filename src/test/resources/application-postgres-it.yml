@@ -25,6 +25,10 @@ fuel-prices:
   scheduler:
     enabled: false
 
+maintenance:
+  scheduler:
+    enabled: false
+
 notifications:
   email:
     enabled: false
