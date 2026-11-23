@@ -12,6 +12,7 @@ const VehiclesPage = lazy(async () => ({ default: (await import('@/pages/vehicle
 const FuelLogsPage = lazy(async () => ({ default: (await import('@/pages/fuel-logs-page')).FuelLogsPage }))
 const RoutesPage = lazy(async () => ({ default: (await import('@/pages/routes-page')).RoutesPage }))
 const AlertsPage = lazy(async () => ({ default: (await import('@/pages/alerts-page')).AlertsPage }))
+const MaintenancePage = lazy(async () => ({ default: (await import('@/pages/maintenance-page')).MaintenancePage }))
 const ReportsPage = lazy(async () => ({ default: (await import('@/pages/reports-page')).ReportsPage }))
 const SettingsPage = lazy(async () => ({ default: (await import('@/pages/settings-page')).SettingsPage }))
 const LoginPage = lazy(async () => ({ default: (await import('@/pages/login-page')).LoginPage }))
@@ -48,6 +49,9 @@ export function AppRouter() {
           </Route>
           <Route element={<ProtectedRoute allowedRoles={ACCESS_RULES.alerts} />}>
             <Route path="/alerts" element={<LazyPage><AlertsPage /></LazyPage>} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={ACCESS_RULES.maintenance} />}>
+            <Route path="/maintenance" element={<LazyPage><MaintenancePage /></LazyPage>} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={ACCESS_RULES.reports} />}>
             <Route path="/reports" element={<LazyPage><ReportsPage /></LazyPage>} />

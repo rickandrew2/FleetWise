@@ -6,6 +6,7 @@ export const ACCESS_RULES = {
   fuelLogs: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
   routes: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
   alerts: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
+  maintenance: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
   reports: ['ADMIN', 'FLEET_MANAGER'],
   settings: ['ADMIN', 'FLEET_MANAGER', 'DRIVER'],
 } as const satisfies Record<string, UserRole[]>

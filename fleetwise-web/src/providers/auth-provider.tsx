@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   AUTH_EXPIRED_EVENT,
   clearToken,
@@ -29,7 +30,7 @@ interface AuthContextValue {
   isBootstrapping: boolean
   isAuthenticated: boolean
   login: (payload: LoginPayload) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
   error: ApiErrorResponse | null
   clearError: () => void
 }
@@ -37,14 +38,20 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<MeResponse | null>(null)
   const [isBootstrapping, setIsBootstrapping] = useState(true)
   const [error, setError] = useState<ApiErrorResponse | null>(null)
 
-  const clearAuthState = useCallback(() => {
+  const clearAuthState = useCallback(async () => {
     clearToken()
     setUser(null)
-  }, [])
+    try {
+      await queryClient.cancelQueries()
+    } finally {
+      queryClient.clear()
+    }
+  }, [queryClient])
 
   const bootstrap = useCallback(async () => {
     const token = getToken()
@@ -58,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await meRequest()
       setUser(me)
     } catch {
-      clearAuthState()
+      await clearAuthState()
     } finally {
       setIsBootstrapping(false)
     }
@@ -73,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (user) {
         notifyInfo('Your session expired. Please sign in again.')
       }
-      clearAuthState()
+      void clearAuthState()
     }
 
     window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
@@ -89,15 +96,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await meRequest()
       setUser(me)
     } catch (error) {
-      clearAuthState()
+      await clearAuthState()
       const parsedError = parseApiError(error)
       setError(parsedError)
       throw error
     }
   }, [clearAuthState])
 
-  const logout = useCallback(() => {
-    clearAuthState()
+  const logout = useCallback(async () => {
+    await clearAuthState()
     notifyInfo('You have been logged out.')
   }, [clearAuthState])
 

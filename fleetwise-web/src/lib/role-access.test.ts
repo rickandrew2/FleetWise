@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultPathForRole } from '@/lib/access'
+import { ACCESS_RULES, defaultPathForRole, hasRoleAccess } from '@/lib/access'
 import { vehicleCollectionPathForRole } from '@/lib/api'
 
 describe('role-aware frontend contracts', () => {
@@ -15,5 +15,9 @@ describe('role-aware frontend contracts', () => {
     expect(defaultPathForRole('DRIVER')).toBe('/fuel-logs')
     expect(defaultPathForRole('ADMIN')).toBe('/dashboard')
     expect(defaultPathForRole('FLEET_MANAGER')).toBe('/dashboard')
+  })
+
+  it.each(['ADMIN', 'FLEET_MANAGER', 'DRIVER'] as const)('allows %s to access maintenance', (role) => {
+    expect(hasRoleAccess(role, ACCESS_RULES.maintenance)).toBe(true)
   })
 })

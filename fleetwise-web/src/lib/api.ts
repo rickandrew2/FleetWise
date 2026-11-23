@@ -25,6 +25,14 @@ import type {
   LoginRequest,
   LogQueryFilters,
   LocationSuggestionResponse,
+  MaintenanceActivationRequest,
+  MaintenanceCompletionRequest,
+  MaintenanceCompletionResponse,
+  MaintenanceScheduleCreateRequest,
+  MaintenanceScheduleFilters,
+  MaintenanceScheduleResponse,
+  MaintenanceScheduleUpdateRequest,
+  MaintenanceServiceRecordResponse,
   MeResponse,
   ReportJobResponse,
   ReportType,
@@ -281,11 +289,116 @@ const vehicleSchema = z.object({
   createdAt: z.string(),
 })
 
+const maintenanceStatusSchema = z.enum(['UPCOMING', 'DUE_SOON', 'DUE', 'OVERDUE', 'UNKNOWN'])
+const odometerSourceSchema = z.enum(['PRIVILEGED_SERVICE', 'REPORTED_FUEL_LOG', 'NONE'])
+const odometerDataQualitySchema = z.enum(['RELIABLE', 'STALE', 'REGRESSION', 'INCONSISTENT', 'NO_DATA'])
+
+const odometerSnapshotSchema = z.object({
+  valueKm: z.number().nullable(),
+  observationDate: isoDateSchema.nullable(),
+  source: odometerSourceSchema,
+  dataQuality: odometerDataQualitySchema,
+})
+
+const maintenanceScheduleSchema = z.object({
+  id: z.string().uuid(),
+  vehicleId: z.string().uuid(),
+  maintenanceCode: z.string(),
+  title: z.string(),
+  intervalDays: z.number().int().nullable(),
+  intervalKm: z.number().nullable(),
+  nextDueDate: isoDateSchema.nullable(),
+  nextDueOdometerKm: z.number().nullable(),
+  dueSoonDays: z.number().int().nonnegative(),
+  dueSoonKm: z.number().nonnegative(),
+  active: z.boolean(),
+  version: z.number().int().nonnegative(),
+  createdBy: z.string().uuid(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  status: maintenanceStatusSchema,
+  dateStatus: maintenanceStatusSchema,
+  mileageStatus: maintenanceStatusSchema,
+  odometer: odometerSnapshotSchema,
+})
+
+const maintenanceServiceRecordSchema = z.object({
+  id: z.string().uuid(),
+  scheduleId: z.string().uuid(),
+  serviceDate: isoDateSchema,
+  odometerKm: z.number().nullable(),
+  serviceCost: z.number().nullable(),
+  provider: z.string().nullable(),
+  notes: z.string().nullable(),
+  completedBy: z.string().uuid(),
+  createdAt: z.string(),
+})
+
+const maintenanceScheduleCreateSchema = z.object({
+  vehicleId: z.string().uuid(),
+  maintenanceCode: z.string().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/),
+  title: z.string().min(1).max(120),
+  intervalDays: z.number().int().positive().nullable(),
+  intervalKm: z.number().positive().nullable(),
+  nextDueDate: isoDateSchema.nullable(),
+  nextDueOdometerKm: z.number().nonnegative().nullable(),
+  dueSoonDays: z.number().int().nonnegative().nullable(),
+  dueSoonKm: z.number().nonnegative().nullable(),
+  active: z.boolean(),
+})
+
+const maintenanceScheduleUpdateSchema = z.object({
+  version: z.number().int().nonnegative(),
+  title: z.string().min(1).max(120),
+  intervalDays: z.number().int().positive().nullable(),
+  intervalKm: z.number().positive().nullable(),
+  nextDueDate: isoDateSchema.nullable(),
+  nextDueOdometerKm: z.number().nonnegative().nullable(),
+  dueSoonDays: z.number().int().nonnegative(),
+  dueSoonKm: z.number().nonnegative(),
+})
+
+const maintenanceActivationSchema = z.object({
+  version: z.number().int().nonnegative(),
+  active: z.boolean(),
+})
+
+const maintenanceCompletionSchema = z.object({
+  version: z.number().int().nonnegative(),
+  serviceDate: isoDateSchema,
+  odometerKm: z.number().nonnegative().nullable(),
+  serviceCost: z.number().nonnegative().nullable(),
+  provider: z.string().max(150).nullable(),
+  notes: z.string().max(2000).nullable(),
+})
+
+const maintenanceCompletionResponseSchema = z.object({
+  schedule: maintenanceScheduleSchema,
+  serviceRecord: maintenanceServiceRecordSchema,
+})
+
 const apiErrorPayloadSchema = z.object({
+  timestamp: z.string().optional(),
   status: z.number().optional(),
+  error: z.string().optional(),
   message: z.string().optional(),
   fieldErrors: z.record(z.string(), z.string()).optional(),
 })
+
+function buildMaintenanceQueryParams(filters?: MaintenanceScheduleFilters) {
+  if (!filters) {
+    return undefined
+  }
+
+  const params: Record<string, string | boolean> = {}
+  if (filters.vehicleId && z.string().uuid().safeParse(filters.vehicleId).success) {
+    params.vehicleId = filters.vehicleId
+  }
+  if (typeof filters.active === 'boolean') {
+    params.active = filters.active
+  }
+  return Object.keys(params).length > 0 ? params : undefined
+}
 
 function buildLogQueryParams(filters?: LogQueryFilters) {
   if (!filters) {
@@ -414,7 +527,9 @@ export function parseApiError(error: unknown): ApiErrorResponse {
   if (axios.isAxiosError(error)) {
     const payload = apiErrorPayloadSchema.safeParse(error.response?.data)
     return {
+      timestamp: payload.success ? payload.data.timestamp : undefined,
       status: error.response?.status,
+      error: payload.success ? payload.data.error : undefined,
       message: payload.success ? payload.data.message || error.message : error.message,
       fieldErrors: payload.success ? payload.data.fieldErrors : undefined,
     }
@@ -496,6 +611,69 @@ export function vehicleCollectionPathForRole(role: UserRole) {
 export async function accessibleVehiclesRequest(role: UserRole) {
   const { data } = await api.get<VehicleResponse[]>(vehicleCollectionPathForRole(role))
   return parseWithSchema(z.array(vehicleSchema), data, 'accessible vehicles list')
+}
+
+export async function maintenanceSchedulesRequest(filters?: MaintenanceScheduleFilters) {
+  const { data } = await api.get<MaintenanceScheduleResponse[]>('/api/maintenance/schedules', {
+    params: buildMaintenanceQueryParams(filters),
+  })
+  return parseWithSchema(z.array(maintenanceScheduleSchema), data, 'maintenance schedules list')
+}
+
+export async function maintenanceScheduleRequest(scheduleId: string) {
+  const safeId = parseWithSchema(z.string().uuid(), scheduleId, 'maintenance schedule id')
+  const { data } = await api.get<MaintenanceScheduleResponse>(`/api/maintenance/schedules/${safeId}`)
+  return parseWithSchema(maintenanceScheduleSchema, data, 'maintenance schedule')
+}
+
+export async function maintenanceHistoryRequest(scheduleId: string) {
+  const safeId = parseWithSchema(z.string().uuid(), scheduleId, 'maintenance schedule id')
+  const { data } = await api.get<MaintenanceServiceRecordResponse[]>(
+    `/api/maintenance/schedules/${safeId}/history`,
+  )
+  return parseWithSchema(z.array(maintenanceServiceRecordSchema), data, 'maintenance service history')
+}
+
+export async function createMaintenanceScheduleRequest(payload: MaintenanceScheduleCreateRequest) {
+  const safePayload = parseWithSchema(maintenanceScheduleCreateSchema, payload, 'maintenance schedule create payload')
+  const { data } = await api.post<MaintenanceScheduleResponse>('/api/maintenance/schedules', safePayload)
+  return parseWithSchema(maintenanceScheduleSchema, data, 'maintenance schedule create response')
+}
+
+export async function updateMaintenanceScheduleRequest(
+  scheduleId: string,
+  payload: MaintenanceScheduleUpdateRequest,
+) {
+  const safeId = parseWithSchema(z.string().uuid(), scheduleId, 'maintenance schedule id')
+  const safePayload = parseWithSchema(maintenanceScheduleUpdateSchema, payload, 'maintenance schedule update payload')
+  const { data } = await api.put<MaintenanceScheduleResponse>(`/api/maintenance/schedules/${safeId}`, safePayload)
+  return parseWithSchema(maintenanceScheduleSchema, data, 'maintenance schedule update response')
+}
+
+export async function setMaintenanceActivationRequest(
+  scheduleId: string,
+  payload: MaintenanceActivationRequest,
+) {
+  const safeId = parseWithSchema(z.string().uuid(), scheduleId, 'maintenance schedule id')
+  const safePayload = parseWithSchema(maintenanceActivationSchema, payload, 'maintenance activation payload')
+  const { data } = await api.put<MaintenanceScheduleResponse>(
+    `/api/maintenance/schedules/${safeId}/activation`,
+    safePayload,
+  )
+  return parseWithSchema(maintenanceScheduleSchema, data, 'maintenance activation response')
+}
+
+export async function completeMaintenanceScheduleRequest(
+  scheduleId: string,
+  payload: MaintenanceCompletionRequest,
+) {
+  const safeId = parseWithSchema(z.string().uuid(), scheduleId, 'maintenance schedule id')
+  const safePayload = parseWithSchema(maintenanceCompletionSchema, payload, 'maintenance completion payload')
+  const { data } = await api.post<MaintenanceCompletionResponse>(
+    `/api/maintenance/schedules/${safeId}/completions`,
+    safePayload,
+  )
+  return parseWithSchema(maintenanceCompletionResponseSchema, data, 'maintenance completion response')
 }
 
 export async function usersListRequest() {

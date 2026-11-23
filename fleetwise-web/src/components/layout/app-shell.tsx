@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, Car, Fuel, LayoutDashboard, MapPinned, Siren, FileStack, Menu, Settings, X } from 'lucide-react'
+import { Activity, Car, Fuel, LayoutDashboard, MapPinned, Siren, FileStack, Menu, Settings, Wrench, X } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ const navItems = [
   { to: '/fuel-logs', label: 'Fuel Logs', icon: Fuel, allowedRoles: ACCESS_RULES.fuelLogs },
   { to: '/routes', label: 'Routes', icon: MapPinned, allowedRoles: ACCESS_RULES.routes },
   { to: '/alerts', label: 'Alerts', icon: Siren, allowedRoles: ACCESS_RULES.alerts },
+  { to: '/maintenance', label: 'Maintenance', icon: Wrench, allowedRoles: ACCESS_RULES.maintenance },
   { to: '/reports', label: 'Reports', icon: FileStack, allowedRoles: ACCESS_RULES.reports },
   { to: '/settings', label: 'Settings', icon: Settings, allowedRoles: ACCESS_RULES.settings },
 ]

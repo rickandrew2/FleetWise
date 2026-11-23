@@ -41,5 +41,6 @@ describe('AppShell navigation', () => {
     expect(screen.queryByText('Vehicles')).not.toBeInTheDocument()
     expect(screen.queryByText('Reports')).not.toBeInTheDocument()
     expect(screen.getByText('Fuel Logs')).toBeInTheDocument()
+    expect(screen.getByText('Maintenance')).toBeInTheDocument()
   })
 })

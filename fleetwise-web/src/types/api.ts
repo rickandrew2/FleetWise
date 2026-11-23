@@ -39,7 +39,9 @@ export interface UpdateUserNotificationPreferencesRequest {
 }
 
 export interface ApiErrorResponse {
+  timestamp?: string
   status?: number
+  error?: string
   message?: string
   fieldErrors?: Record<string, string>
 }
@@ -95,6 +97,99 @@ export interface VehicleUpsertRequest {
   tankCapacityLiters?: number | null
   epaVehicleId?: number | null
   assignedDriverId?: string | null
+}
+
+export type MaintenanceStatus = 'UPCOMING' | 'DUE_SOON' | 'DUE' | 'OVERDUE' | 'UNKNOWN'
+export type OdometerSource = 'PRIVILEGED_SERVICE' | 'REPORTED_FUEL_LOG' | 'NONE'
+export type OdometerDataQuality = 'RELIABLE' | 'STALE' | 'REGRESSION' | 'INCONSISTENT' | 'NO_DATA'
+
+export interface OdometerSnapshotResponse {
+  valueKm: number | null
+  observationDate: string | null
+  source: OdometerSource
+  dataQuality: OdometerDataQuality
+}
+
+export interface MaintenanceScheduleResponse {
+  id: string
+  vehicleId: string
+  maintenanceCode: string
+  title: string
+  intervalDays: number | null
+  intervalKm: number | null
+  nextDueDate: string | null
+  nextDueOdometerKm: number | null
+  dueSoonDays: number
+  dueSoonKm: number
+  active: boolean
+  version: number
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  status: MaintenanceStatus
+  dateStatus: MaintenanceStatus
+  mileageStatus: MaintenanceStatus
+  odometer: OdometerSnapshotResponse
+}
+
+export interface MaintenanceServiceRecordResponse {
+  id: string
+  scheduleId: string
+  serviceDate: string
+  odometerKm: number | null
+  serviceCost: number | null
+  provider: string | null
+  notes: string | null
+  completedBy: string
+  createdAt: string
+}
+
+export interface MaintenanceScheduleFilters {
+  vehicleId?: string
+  active?: boolean
+}
+
+export interface MaintenanceScheduleCreateRequest {
+  vehicleId: string
+  maintenanceCode: string
+  title: string
+  intervalDays: number | null
+  intervalKm: number | null
+  nextDueDate: string | null
+  nextDueOdometerKm: number | null
+  dueSoonDays: number | null
+  dueSoonKm: number | null
+  active: boolean
+}
+
+export interface MaintenanceScheduleUpdateRequest {
+  version: number
+  title: string
+  intervalDays: number | null
+  intervalKm: number | null
+  nextDueDate: string | null
+  nextDueOdometerKm: number | null
+  dueSoonDays: number
+  dueSoonKm: number
+}
+
+export interface MaintenanceActivationRequest {
+  version: number
+  active: boolean
+}
+
+export interface MaintenanceCompletionRequest {
+  version: number
+  serviceDate: string
+  odometerKm: number | null
+  serviceCost: number | null
+  provider: string | null
+  notes: string | null
+}
+
+export interface MaintenanceCompletionResponse {
+  schedule: MaintenanceScheduleResponse
+  serviceRecord: MaintenanceServiceRecordResponse
 }
 
 export interface EpaLookupRequest {
