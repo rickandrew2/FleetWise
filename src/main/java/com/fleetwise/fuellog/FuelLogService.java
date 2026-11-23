@@ -5,12 +5,14 @@ import com.fleetwise.auth.FleetAuthorizationService;
 import com.fleetwise.fuellog.dto.FuelLogResponse;
 import com.fleetwise.fuellog.dto.FuelLogStatsResponse;
 import com.fleetwise.fuellog.dto.FuelLogUpsertRequest;
+import com.fleetwise.maintenance.MaintenanceEvaluationRequested;
 import com.fleetwise.user.User;
 import com.fleetwise.user.UserRole;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -26,6 +28,7 @@ public class FuelLogService {
     private final FuelLogRepository fuelLogRepository;
     private final AlertService alertService;
     private final FleetAuthorizationService fleetAuthorizationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<FuelLogResponse> getFuelLogs(String currentEmail,
@@ -86,6 +89,9 @@ public class FuelLogService {
 
         FuelLog savedFuelLog = fuelLogRepository.save(fuelLog);
         alertService.checkFuelLog(savedFuelLog);
+        if (savedFuelLog.getOdometerReadingKm() != null) {
+            eventPublisher.publishEvent(new MaintenanceEvaluationRequested(savedFuelLog.getVehicleId()));
+        }
 
         return toResponse(savedFuelLog);
     }

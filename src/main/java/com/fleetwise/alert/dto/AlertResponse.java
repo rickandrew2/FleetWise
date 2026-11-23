@@ -9,10 +9,12 @@ public record AlertResponse(
         UUID id,
         UUID vehicleId,
         UUID driverId,
+        UUID maintenanceScheduleId,
         AlertType alertType,
         String message,
         Double thresholdValue,
         Double actualValue,
         boolean isRead,
-        Instant triggeredAt) {
+        Instant triggeredAt,
+        Instant resolvedAt) {
 }

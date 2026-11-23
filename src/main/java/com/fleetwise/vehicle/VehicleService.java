@@ -6,6 +6,7 @@ import com.fleetwise.fuellog.FuelLog;
 import com.fleetwise.fuellog.FuelLogRepository;
 import com.fleetwise.route.RouteLog;
 import com.fleetwise.route.RouteLogRepository;
+import com.fleetwise.maintenance.MaintenanceAlertService;
 import com.fleetwise.user.User;
 import com.fleetwise.user.UserRole;
 import com.fleetwise.vehicle.dto.EpaLookupRequest;
@@ -34,6 +35,7 @@ public class VehicleService {
     private final FuelLogRepository fuelLogRepository;
     private final RouteLogRepository routeLogRepository;
     private final FleetAuthorizationService fleetAuthorizationService;
+    private final MaintenanceAlertService maintenanceAlertService;
 
     @Transactional(readOnly = true)
     public List<VehicleResponse> getAllVehicles() {
@@ -133,8 +135,12 @@ public class VehicleService {
                     throw new IllegalArgumentException("Plate number already exists");
                 });
 
+        UUID previousDriverId = vehicle.getAssignedDriverId();
         applyRequest(vehicle, request, normalizedPlate);
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        if (!java.util.Objects.equals(previousDriverId, savedVehicle.getAssignedDriverId())) {
+            maintenanceAlertService.reconcileVehicleAssignment(savedVehicle.getId(), savedVehicle.getAssignedDriverId());
+        }
         return toResponse(savedVehicle);
     }
 

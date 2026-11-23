@@ -3,15 +3,18 @@ package com.fleetwise.common;
 import com.fleetwise.alert.AlertRepository;
 import com.fleetwise.alert.AlertService;
 import com.fleetwise.fuellog.FuelLogRepository;
+import com.fleetwise.maintenance.MaintenanceScheduleRepository;
 import com.fleetwise.route.RouteLogRepository;
 import com.fleetwise.user.UserRepository;
 import com.fleetwise.vehicle.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.context.ApplicationEventPublisher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,15 +43,17 @@ class DevDataLoaderIntegrationTest {
     private AlertService alertService;
 
     @Autowired
+    private MaintenanceScheduleRepository maintenanceScheduleRepository;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void setUp() {
-        alertRepository.deleteAll();
-        routeLogRepository.deleteAll();
-        fuelLogRepository.deleteAll();
-        vehicleRepository.deleteAll();
-        userRepository.deleteAll();
+        cleanDatabase();
 
         devDataLoader = new DevDataLoader(
                 userRepository,
@@ -57,7 +62,23 @@ class DevDataLoaderIntegrationTest {
                 routeLogRepository,
                 alertRepository,
                 alertService,
+                maintenanceScheduleRepository,
+                eventPublisher,
                 passwordEncoder);
+    }
+
+    @AfterEach
+    void tearDown() {
+        cleanDatabase();
+    }
+
+    private void cleanDatabase() {
+        alertRepository.deleteAll();
+        maintenanceScheduleRepository.deleteAll();
+        routeLogRepository.deleteAll();
+        fuelLogRepository.deleteAll();
+        vehicleRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     @Test
@@ -69,11 +90,13 @@ class DevDataLoaderIntegrationTest {
         long fuelLogCountAfterFirstRun = fuelLogRepository.count();
         long routeLogCountAfterFirstRun = routeLogRepository.count();
         long alertCountAfterFirstRun = alertRepository.count();
+        long maintenanceScheduleCountAfterFirstRun = maintenanceScheduleRepository.count();
 
         assertTrue(userCountAfterFirstRun > 0);
         assertTrue(vehicleCountAfterFirstRun > 0);
         assertTrue(fuelLogCountAfterFirstRun > 0);
         assertTrue(routeLogCountAfterFirstRun > 0);
+        assertTrue(maintenanceScheduleCountAfterFirstRun > 0);
 
         devDataLoader.run(new DefaultApplicationArguments(new String[0]));
 
@@ -82,5 +105,6 @@ class DevDataLoaderIntegrationTest {
         assertEquals(fuelLogCountAfterFirstRun, fuelLogRepository.count());
         assertEquals(routeLogCountAfterFirstRun, routeLogRepository.count());
         assertEquals(alertCountAfterFirstRun, alertRepository.count());
+        assertEquals(maintenanceScheduleCountAfterFirstRun, maintenanceScheduleRepository.count());
     }
 }

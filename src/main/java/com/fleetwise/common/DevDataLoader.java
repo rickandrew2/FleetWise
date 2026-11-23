@@ -1,11 +1,12 @@
 package com.fleetwise.common;
 
-import com.fleetwise.alert.Alert;
 import com.fleetwise.alert.AlertRepository;
 import com.fleetwise.alert.AlertService;
-import com.fleetwise.alert.AlertType;
 import com.fleetwise.fuellog.FuelLog;
 import com.fleetwise.fuellog.FuelLogRepository;
+import com.fleetwise.maintenance.MaintenanceEvaluationRequested;
+import com.fleetwise.maintenance.MaintenanceSchedule;
+import com.fleetwise.maintenance.MaintenanceScheduleRepository;
 import com.fleetwise.route.RouteLog;
 import com.fleetwise.route.RouteLogRepository;
 import com.fleetwise.user.User;
@@ -18,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +28,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -51,6 +52,8 @@ public class DevDataLoader implements ApplicationRunner {
     private final RouteLogRepository routeLogRepository;
     private final AlertRepository alertRepository;
     private final AlertService alertService;
+    private final MaintenanceScheduleRepository maintenanceScheduleRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -60,13 +63,14 @@ public class DevDataLoader implements ApplicationRunner {
         Map<String, Vehicle> vehiclesByPlate = seedVehicles(usersByEmail);
         Map<UUID, BigDecimal> latestOdometerByVehicle = seedFuelLogs(usersByEmail, vehiclesByPlate);
         seedRouteLogs(usersByEmail, vehiclesByPlate);
-        seedMaintenanceAlerts(latestOdometerByVehicle, vehiclesByPlate);
+        seedMaintenanceSchedules(usersByEmail, latestOdometerByVehicle, vehiclesByPlate);
 
-        log.info("Dev seed complete. users={}, vehicles={}, fuelLogs={}, routeLogs={}, alerts={}",
+        log.info("Dev seed complete. users={}, vehicles={}, fuelLogs={}, routeLogs={}, maintenanceSchedules={}, alerts={}",
                 userRepository.count(),
                 vehicleRepository.count(),
                 fuelLogRepository.count(),
                 routeLogRepository.count(),
+                maintenanceScheduleRepository.count(),
                 alertRepository.count());
     }
 
@@ -333,18 +337,18 @@ public class DevDataLoader implements ApplicationRunner {
         log.info("Route log seed inserted {} new records", inserted);
     }
 
-    private void seedMaintenanceAlerts(Map<UUID, BigDecimal> latestOdometerByVehicle,
+    private void seedMaintenanceSchedules(
+            Map<String, User> usersByEmail,
+            Map<UUID, BigDecimal> latestOdometerByVehicle,
             Map<String, Vehicle> vehiclesByPlate) {
-        List<UUID> seededMaintenanceVehicles = alertRepository.findAll().stream()
-                .filter(alert -> alert.getAlertType() == AlertType.MAINTENANCE_DUE)
-                .map(Alert::getVehicleId)
-                .filter(id -> id != null)
-                .distinct()
-                .toList();
-
+        User manager = usersByEmail.get("manager@fleetwise.local");
+        if (manager == null) {
+            log.warn("Maintenance schedule seed skipped because manager user is unavailable");
+            return;
+        }
         List<Map.Entry<UUID, BigDecimal>> candidates = latestOdometerByVehicle.entrySet().stream()
                 .filter(entry -> entry.getValue() != null && entry.getValue().compareTo(new BigDecimal("50000")) > 0)
-                .sorted(Comparator.comparing(Map.Entry<UUID, BigDecimal>::getValue).reversed())
+                .sorted(Map.Entry.<UUID, BigDecimal>comparingByValue().reversed())
                 .toList();
 
         int created = 0;
@@ -352,10 +356,6 @@ public class DevDataLoader implements ApplicationRunner {
             if (created >= 2) {
                 break;
             }
-            if (seededMaintenanceVehicles.contains(candidate.getKey())) {
-                continue;
-            }
-
             Vehicle vehicle = vehiclesByPlate.values().stream()
                     .filter(item -> item.getId().equals(candidate.getKey()))
                     .findFirst()
@@ -364,19 +364,25 @@ public class DevDataLoader implements ApplicationRunner {
                 continue;
             }
 
-            Alert alert = new Alert();
-            alert.setVehicleId(vehicle.getId());
-            alert.setDriverId(vehicle.getAssignedDriverId());
-            alert.setAlertType(AlertType.MAINTENANCE_DUE);
-            alert.setMessage("Vehicle exceeded 50,000 km since last service window");
-            alert.setThresholdValue(new BigDecimal("50000.00"));
-            alert.setActualValue(candidate.getValue().setScale(2, RoundingMode.HALF_UP));
-            alert.setIsRead(false);
-            alertRepository.save(alert);
-            created++;
+            if (!maintenanceScheduleRepository.existsByVehicleIdAndMaintenanceCodeIgnoreCase(
+                    vehicle.getId(), "GENERAL_SERVICE")) {
+                MaintenanceSchedule schedule = new MaintenanceSchedule();
+                schedule.setVehicleId(vehicle.getId());
+                schedule.setMaintenanceCode("GENERAL_SERVICE");
+                schedule.setTitle("General service");
+                schedule.setIntervalKm(new BigDecimal("10000.00"));
+                schedule.setNextDueOdometerKm(new BigDecimal("50000.00"));
+                schedule.setDueSoonDays(30);
+                schedule.setDueSoonKm(new BigDecimal("1000.00"));
+                schedule.setActive(true);
+                schedule.setCreatedBy(manager.getId());
+                maintenanceScheduleRepository.save(schedule);
+                created++;
+            }
+            eventPublisher.publishEvent(new MaintenanceEvaluationRequested(vehicle.getId()));
         }
 
-        log.info("Maintenance alert seed inserted {} new records", created);
+        log.info("Maintenance schedule seed inserted {} new records", created);
     }
 
     private BigDecimal calculateExpectedFuel(BigDecimal distanceKm, BigDecimal combinedMpg) {

@@ -28,6 +28,8 @@ public interface FuelLogRepository extends JpaRepository<FuelLog, UUID> {
 
     Optional<FuelLog> findByIdAndDriverId(UUID id, UUID driverId);
 
+    List<FuelLog> findAllByVehicleIdAndOdometerReadingKmIsNotNull(UUID vehicleId);
+
     @Query("""
             select coalesce(sum(f.litersFilled), 0) from FuelLog f
             where f.logDate = :logDate

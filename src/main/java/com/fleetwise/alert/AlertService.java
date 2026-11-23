@@ -56,7 +56,10 @@ public class AlertService {
         User currentUser = getCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
 
-        return alertRepository.findFiltered(alertType, vehicleId, effectiveDriverId, isRead)
+        List<Alert> alerts = currentUser.getRole() == UserRole.DRIVER
+                ? alertRepository.findFilteredForDriver(alertType, vehicleId, currentUser.getId(), isRead)
+                : alertRepository.findFiltered(alertType, vehicleId, effectiveDriverId, isRead);
+        return alerts
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -68,7 +71,7 @@ public class AlertService {
 
         Alert alert;
         if (currentUser.getRole() == UserRole.DRIVER) {
-            alert = alertRepository.findByIdAndDriverId(alertId, currentUser.getId())
+            alert = alertRepository.findAccessibleByIdForDriver(alertId, currentUser.getId())
                     .orElseThrow(() -> new EntityNotFoundException("Alert not found"));
         } else {
             alert = alertRepository.findById(alertId)
@@ -84,7 +87,9 @@ public class AlertService {
         User currentUser = getCurrentUser(currentEmail);
         UUID effectiveDriverId = resolveDriverFilter(currentUser, driverId);
 
-        long unreadCount = alertRepository.countUnread(effectiveDriverId);
+        long unreadCount = currentUser.getRole() == UserRole.DRIVER
+                ? alertRepository.countUnreadForDriver(currentUser.getId())
+                : alertRepository.countUnread(effectiveDriverId);
         return new AlertUnreadCountResponse(unreadCount);
     }
 
@@ -268,12 +273,14 @@ public class AlertService {
                 alert.getId(),
                 alert.getVehicleId(),
                 alert.getDriverId(),
+                alert.getMaintenanceScheduleId(),
                 alert.getAlertType(),
                 alert.getMessage(),
                 toDouble(alert.getThresholdValue()),
                 toDouble(alert.getActualValue()),
                 Boolean.TRUE.equals(alert.getIsRead()),
-                alert.getTriggeredAt());
+                alert.getTriggeredAt(),
+                alert.getResolvedAt());
     }
 
     private Double toDouble(BigDecimal value) {

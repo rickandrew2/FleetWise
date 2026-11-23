@@ -59,6 +59,14 @@ notifications:
     enabled: ${EMAIL_NOTIFICATIONS_ENABLED:true}
     from: ${EMAIL_FROM:noreply@fleetwise.local}
 
+maintenance:
+  zone: ${MAINTENANCE_ZONE:Asia/Manila}
+  odometer:
+    max-age-days: ${MAINTENANCE_ODOMETER_MAX_AGE_DAYS:30}
+  scheduler:
+    enabled: ${MAINTENANCE_SCHEDULER_ENABLED:false}
+    cron: ${MAINTENANCE_SCHEDULER_CRON:0 0 6 * * *}
+
 location:
   lookup:
     provider: ${LOCATION_LOOKUP_PROVIDER:nominatim}

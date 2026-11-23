@@ -29,3 +29,7 @@ jwt:
 notifications:
   email:
     enabled: false
+
+maintenance:
+  scheduler:
+    enabled: false
