@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -56,10 +57,14 @@ public class DevDataLoader implements ApplicationRunner {
     private final ApplicationEventPublisher eventPublisher;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${fleetwise.dev.reset-fixture-credentials:false}")
+    private boolean resetFixtureCredentials;
+
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
         Map<String, User> usersByEmail = seedUsers();
+        resetFixtureCredentialsIfRequested(usersByEmail);
         Map<String, Vehicle> vehiclesByPlate = seedVehicles(usersByEmail);
         Map<UUID, BigDecimal> latestOdometerByVehicle = seedFuelLogs(usersByEmail, vehiclesByPlate);
         seedRouteLogs(usersByEmail, vehiclesByPlate);
@@ -83,6 +88,38 @@ public class DevDataLoader implements ApplicationRunner {
         Map<String, User> usersByEmail = new HashMap<>();
         userRepository.findAll().forEach(user -> usersByEmail.put(user.getEmail().toLowerCase(Locale.ROOT), user));
         return usersByEmail;
+    }
+
+    private void resetFixtureCredentialsIfRequested(Map<String, User> usersByEmail) {
+        if (!resetFixtureCredentials) {
+            return;
+        }
+
+        Map<String, UserRole> expectedFixtures = Map.of(
+                "admin@fleetwise.local", UserRole.ADMIN,
+                "manager@fleetwise.local", UserRole.FLEET_MANAGER,
+                "driver1@fleetwise.local", UserRole.DRIVER,
+                "driver2@fleetwise.local", UserRole.DRIVER);
+
+        int updated = 0;
+        for (Map.Entry<String, UserRole> fixture : expectedFixtures.entrySet()) {
+            User user = usersByEmail.get(fixture.getKey());
+            if (user == null) {
+                continue;
+            }
+            if (user.getRole() != fixture.getValue()) {
+                log.warn("Skipping explicit credential reset for fixture account {} because its role does not match",
+                        fixture.getKey());
+                continue;
+            }
+            if (!passwordEncoder.matches(DEFAULT_PASSWORD, user.getPasswordHash())) {
+                user.setPasswordHash(passwordEncoder.encode(DEFAULT_PASSWORD));
+                userRepository.save(user);
+                updated++;
+            }
+        }
+
+        log.info("Explicit dev fixture credential reset completed; updated {} account(s)", updated);
     }
 
     private User upsertUser(String name, String email, UserRole role) {

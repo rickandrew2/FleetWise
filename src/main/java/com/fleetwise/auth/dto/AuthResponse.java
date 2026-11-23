@@ -5,4 +5,10 @@ public record AuthResponse(
                 long expiresInMs,
                 String email,
                 String role) {
+
+    @Override
+    public String toString() {
+        return "AuthResponse[token=<redacted>, expiresInMs=" + expiresInMs
+                + ", email=" + email + ", role=" + role + "]";
+    }
 }
