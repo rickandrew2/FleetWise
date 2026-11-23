@@ -9,14 +9,17 @@ description: >
 
 # Error Patterns
 
-You are debugging with persistent memory. Every fix should be recorded so it does not need to be solved twice.
+Use evidence to diagnose recurring errors efficiently. Permanent retention is
+selective, not an automatic step after every fix.
 
-## Step 1 - Check Lessons First (Always)
+## Step 1 - Check Relevant Evidence
 
-Before writing any fix, read `.claude/rules/lessons-learned.md`.
+Before writing a fix, inspect the current failure, relevant tests, recent changes,
+and any applicable verified knowledge.
 
-- Search for symptoms that match the current error.
-- If a match is found, apply the known fix directly and state that the known fix was used.
+- Search for matching symptoms in repository evidence and, when explicitly scoped,
+  AI Development Brain.
+- If a verified match is found, confirm it still applies before using the fix.
 - If no match is found, continue to Step 2.
 
 ## Step 2 - Diagnose by Category
@@ -49,22 +52,13 @@ Before writing any fix, read `.claude/rules/lessons-learned.md`.
 - Make the minimum safe change needed.
 - Do not expand scope beyond the reported error.
 
-## Step 4 - Record the Lesson (Mandatory)
+## Step 4 - Verify and Report
 
-After every successful fix, append to `.claude/rules/lessons-learned.md` using:
-
-```markdown
-### [CATEGORY] Short title of the error
-- **Symptom**: What the error looked like (message, behavior)
-- **Root Cause**: Why it happened
-- **Fix**: Exact steps or code that resolved it
-- **Avoid**: What NOT to do next time
-- **Date**: YYYY-MM-DD
-```
-
-## Step 5 - User Confirmation Message
-
-After fixing and recording, respond with one of:
-
-- `Fixed. I've saved this to lessons-learned so we won't have to solve it again.`
-- `Found this in lessons-learned and applied the known fix.`
+- Add or update a regression test when it provides durable protection.
+- Run the narrowest relevant checks, then broader checks when warranted.
+- Report the root cause, changed behavior, verification evidence, and residual risk.
+- Do not automatically write `memory.md`, rule files, prompt records, or Brain
+  memories.
+- When a lesson is genuinely durable, propose the appropriate destination using
+  `.claude/rules/lessons-learned.md`; persistent Brain proposals require human
+  approval.

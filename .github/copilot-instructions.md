@@ -1,6 +1,8 @@
 <!-- Tool profile: copilot-compat -->
 # GitHub Copilot Instructions
 
-Primary policy source: `CLAUDE.md`.
+@AGENTS.md
+
+Primary policy source: `AGENTS.md`.
 Load policy only from the canonical source file above.
-If this file and CLAUDE.md conflict, CLAUDE.md wins.
+If this file and any supporting rule conflict, `AGENTS.md` wins.

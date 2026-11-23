@@ -68,7 +68,7 @@ To create a new skill for your specific domain:
 ├── feature-forge/
 │   └── SKILL.md              # Requirements forging before implementation starts
 ├── error-patterns/
-│   └── SKILL.md              # Persistent debugging memory and known-fix application
+│   └── SKILL.md              # Evidence-led debugging and selective knowledge retention
 ├── app-hardening/
 │   └── SKILL.md              # Risk-based hardening and obfuscation guidance
 ├── ui-ux-pro-max/
@@ -111,7 +111,7 @@ Consider creating skills for:
 - `debug-skill`: Use for breakpoint-driven debugging, execution tracing, and variable-state inspection.
 - `secure-code-guardian`: Use for secure-by-default implementation across auth, secrets, and untrusted input.
 - `feature-forge`: Use before coding to turn rough asks into execution-ready requirements and acceptance criteria.
-- `error-patterns`: Use when errors repeat to apply known fixes from lessons-learned and automatically record new resolutions.
+- `error-patterns`: Use when errors repeat to prove root cause, validate known fixes, and retain only justified durable lessons.
 - `app-hardening`: Use for high-risk/distributed runtimes to enforce hardening profile, obfuscation decisions, and release evidence.
 - `shadcn-ui`: Use for shadcn/ui installation, component composition, form patterns, and theme customization.
 - `emilkowalski-skill`: Use for frontend animation, micro-interaction quality, and visual polish passes.
@@ -138,12 +138,12 @@ Reference the [skill-name] skill in `.github/skills/[skill-name]/SKILL.md` for p
 When helping with [domain-specific task], reference the [skill-name] skill from `.github/skills/[skill-name]/SKILL.md`
 ```
 
-### Documentation (`AGENTS.MD`)
+### Documentation (`AGENTS.md`)
 ```markdown
 - When working with [domain], see the [skill-name] skill in `.github/skills/[skill-name]/SKILL.md`
 ```
 
-**All AI assistants support skill references.** Keep your team aligned by linking to skill files across your configuration files.
+Keep canonical policy in `AGENTS.md`; tool-specific files should remain short compatibility pointers.
 
 3. **Share with your team**:
    - Commit to version control

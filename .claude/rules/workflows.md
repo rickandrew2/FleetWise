@@ -1,8 +1,8 @@
 ---
 title: "Development Workflow Guidelines"
-description: "Apply to optimize development process, running pre-commit checks, enforcing quality gates, and keeping project healthy"
+description: "Apply to pre-commit checks, quality gates, and project health"
 alwaysApply: false
-version: "3.0.0"
+version: "4.0.0"
 tags: ["workflow", "quality", "validation", "commit"]
 globs:
   - "**/*"
@@ -10,47 +10,42 @@ globs:
 
 # Development Workflow Guidelines
 
-Technology-agnostic suggestions for keeping the project healthy and maintaining quality before commits.
+Use this guidance when the user asks about workflow, pre-commit checks, or project
+health. Apply checks in proportion to the change; do not turn routine work into
+unnecessary process artifacts.
 
-## When This Rule Applies
+## Pre-commit quality gates
 
-Use this guidance when the user asks about workflow, pre-commit checks, or keeping the project validated. Do not force these steps on every change—treat them as recommended practices.
+Before committing, consider running in this order:
 
-## Project Health (agents-templated)
+1. The stack's configured linter.
+2. Type checking where applicable.
+3. Targeted tests, followed by the broader relevant suite.
+4. `git diff --check` and an inspection of the complete diff.
 
-If this project was scaffolded with agents-templated:
+Use the verified FleetWise commands in `AGENTS.md`. Do not claim a check passed if
+it was not run.
 
-- **Periodically**: Run `agents-templated validate` to ensure required docs and rules are present; run `agents-templated doctor` for environment and configuration recommendations.
-- **After pulling template updates**: Run `agents-templated update --check-only` to see available updates, then `agents-templated update` if you want to apply them (with backup).
+For high-risk or distributed-client releases, add:
 
-These commands help keep agent rules, documentation, and security patterns in sync.
+5. Threat-model and hardening review using `.claude/rules/hardening.md`.
+6. Functional regression and performance checks on hardened artifacts.
+7. Restricted handling of symbol, mapping, and debug artifacts plus a rollback
+   path.
 
-## Pre-Commit Quality Gates
+Do not commit with failing lint or tests unless the user explicitly requests a
+clearly identified work-in-progress commit. Never bypass security or verification
+controls merely to make a build pass.
 
-Before committing, consider running (in order):
+## Commit messages
 
-1. **Lint** – Your stack’s linter (e.g. ESLint, Pylint, golangci-lint) to catch style and simple issues.
-2. **Type check** – If applicable (TypeScript, mypy, etc.) to catch type errors.
-3. **Tests** – At least the fast test suite (e.g. unit tests) so regressions are caught early.
-4. **Project validation** – For agents-templated projects, `agents-templated validate` can confirm setup is intact.
-
-For high-risk or distributed-client releases, add hardening-specific checks before merge/release:
-
-5. **Hardening profile selection** – Document threat model and selected profile from `agents/rules/hardening.mdc`.
-6. **Post-hardening verification** – Run functional regression and performance checks on hardened artifacts.
-7. **Artifact controls** – Verify restricted handling for symbol/mapping/debug artifacts and confirm rollback path.
-
-Do not commit with failing lint or tests unless the user explicitly requests a WIP commit (e.g. with `--no-verify` or a clear “work in progress” message).
-
-## Commit Messages
-
-- Prefer clear, descriptive messages (e.g. conventional commits: `feat:`, `fix:`, `docs:`).
-- Reference issues or tickets when relevant (e.g. “Closes #123”).
-- Keep the body focused on what changed and why, not how.
+- Prefer clear conventional prefixes such as `feat:`, `fix:`, `test:`, or `docs:`.
+- Reference an issue when relevant.
+- Explain what changed and why; keep implementation narration concise.
 
 ## Summary
 
-- Use **agents-templated validate** and **doctor** to maintain project setup and get recommendations.
-- Run **lint**, **type check**, and **tests** before committing when possible.
-- For hardening-required releases, include profile rationale, post-hardening verification evidence, and rollback readiness.
-- Write clear commit messages and reference issues where applicable.
+- Run lint, type checks, tests, and diff hygiene appropriate to the change.
+- For hardening-required releases, include threat-model rationale, verification
+  evidence, artifact controls, and rollback readiness.
+- Keep commits focused and reviewable.
