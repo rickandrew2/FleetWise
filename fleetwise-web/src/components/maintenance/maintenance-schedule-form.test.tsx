@@ -117,6 +117,12 @@ describe('MaintenanceScheduleForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create schedule' }))
     expect(await screen.findByText('Date interval and next due date are required together')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
+
+    const nextDueDate = screen.getByLabelText('Next due date')
+    const nextDueDateError = screen.getByText('Date interval and next due date are required together')
+    expect(nextDueDate).toHaveAttribute('aria-invalid', 'true')
+    expect(nextDueDate).toHaveAttribute('aria-describedby', 'maintenance-next-date-error')
+    expect(nextDueDateError).toHaveAttribute('id', 'maintenance-next-date-error')
   })
 
   it('rejects fractional and non-positive day intervals before submission', async () => {
@@ -181,6 +187,10 @@ describe('MaintenanceScheduleForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create schedule' }))
 
     expect(await screen.findByText('Code already exists')).toBeInTheDocument()
+    const codeInput = screen.getByLabelText('Maintenance code')
+    expect(codeInput).toHaveAttribute('aria-invalid', 'true')
+    expect(codeInput).toHaveAttribute('aria-describedby', 'maintenance-code-error')
+    expect(screen.getByText('Code already exists')).toHaveAttribute('id', 'maintenance-code-error')
     expect(screen.getByLabelText('Title')).toHaveValue('Engine oil')
   })
 

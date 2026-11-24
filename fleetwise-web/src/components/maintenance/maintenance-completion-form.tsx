@@ -29,8 +29,8 @@ const completionFormSchema = z.object({
 
 type CompletionFormValues = z.infer<typeof completionFormSchema>
 
-function FieldError({ message }: { message?: string }) {
-  return message ? <p className="text-xs text-destructive" role="alert">{message}</p> : null
+function FieldError({ id, message }: { id: string; message?: string }) {
+  return message ? <p id={id} className="text-xs text-destructive">{message}</p> : null
 }
 
 export function MaintenanceCompletionForm({
@@ -102,23 +102,52 @@ export function MaintenanceCompletionForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="completion-service-date">Service date</Label>
-          <Input id="completion-service-date" type="date" max={today} {...register('serviceDate')} />
-          <FieldError message={errors.serviceDate?.message} />
+          <Input
+            id="completion-service-date"
+            type="date"
+            max={today}
+            aria-invalid={Boolean(errors.serviceDate)}
+            aria-describedby={errors.serviceDate ? 'completion-service-date-error' : undefined}
+            {...register('serviceDate')}
+          />
+          <FieldError id="completion-service-date-error" message={errors.serviceDate?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="completion-odometer">Odometer (km){schedule.intervalKm != null ? ' *' : ''}</Label>
-          <Input id="completion-odometer" type="number" min="0" step="0.01" {...register('odometerKm')} />
-          <FieldError message={errors.odometerKm?.message} />
+          <Input
+            id="completion-odometer"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-invalid={Boolean(errors.odometerKm)}
+            aria-describedby={errors.odometerKm ? 'completion-odometer-error' : undefined}
+            {...register('odometerKm')}
+          />
+          <FieldError id="completion-odometer-error" message={errors.odometerKm?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="completion-cost">Service cost</Label>
-          <Input id="completion-cost" type="number" min="0" step="0.01" {...register('serviceCost')} />
-          <FieldError message={errors.serviceCost?.message} />
+          <Input
+            id="completion-cost"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-invalid={Boolean(errors.serviceCost)}
+            aria-describedby={errors.serviceCost ? 'completion-cost-error' : undefined}
+            {...register('serviceCost')}
+          />
+          <FieldError id="completion-cost-error" message={errors.serviceCost?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="completion-provider">Provider</Label>
-          <Input id="completion-provider" maxLength={150} {...register('provider')} />
-          <FieldError message={errors.provider?.message} />
+          <Input
+            id="completion-provider"
+            maxLength={150}
+            aria-invalid={Boolean(errors.provider)}
+            aria-describedby={errors.provider ? 'completion-provider-error' : undefined}
+            {...register('provider')}
+          />
+          <FieldError id="completion-provider-error" message={errors.provider?.message} />
         </div>
       </div>
 
@@ -129,9 +158,11 @@ export function MaintenanceCompletionForm({
           rows={4}
           maxLength={2000}
           className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-invalid={Boolean(errors.notes)}
+          aria-describedby={errors.notes ? 'completion-notes-error' : undefined}
           {...register('notes')}
         />
-        <FieldError message={errors.notes?.message} />
+        <FieldError id="completion-notes-error" message={errors.notes?.message} />
       </div>
 
       <div className="flex justify-end">

@@ -53,7 +53,11 @@ describe('MaintenanceCompletionForm', () => {
     fireEvent.change(screen.getByLabelText('Service date'), { target: { value: '2026-11-21' } })
     await userEvent.click(screen.getByRole('button', { name: 'Record completion' }))
 
-    expect(await screen.findByText('Odometer is required for mileage-based maintenance')).toBeInTheDocument()
+    const error = await screen.findByText('Odometer is required for mileage-based maintenance')
+    const odometer = screen.getByLabelText(/Odometer \(km\)/)
+    expect(odometer).toHaveAttribute('aria-invalid', 'true')
+    expect(odometer).toHaveAttribute('aria-describedby', 'completion-odometer-error')
+    expect(error).toHaveAttribute('id', 'completion-odometer-error')
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -64,7 +68,11 @@ describe('MaintenanceCompletionForm', () => {
     fireEvent.change(screen.getByLabelText('Service cost'), { target: { value: '-1' } })
     await userEvent.click(screen.getByRole('button', { name: 'Record completion' }))
 
-    expect(await screen.findByText('Service cost must be zero or greater')).toBeInTheDocument()
+    const error = await screen.findByText('Service cost must be zero or greater')
+    const cost = screen.getByLabelText('Service cost')
+    expect(cost).toHaveAttribute('aria-invalid', 'true')
+    expect(cost).toHaveAttribute('aria-describedby', 'completion-cost-error')
+    expect(error).toHaveAttribute('id', 'completion-cost-error')
     expect(onSubmit).not.toHaveBeenCalled()
   })
 })

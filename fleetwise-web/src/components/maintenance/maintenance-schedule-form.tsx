@@ -132,8 +132,8 @@ function defaultValues(props: MaintenanceScheduleFormProps): MaintenanceSchedule
   }
 }
 
-function FieldError({ message }: { message?: string }) {
-  return message ? <p className="text-xs text-destructive" role="alert">{message}</p> : null
+function FieldError({ id, message }: { id: string; message?: string }) {
+  return message ? <p id={id} className="text-xs text-destructive">{message}</p> : null
 }
 
 export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
@@ -197,7 +197,9 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
             <Label htmlFor="maintenance-vehicle">Vehicle</Label>
             <select
               id="maintenance-vehicle"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:h-10 sm:text-sm"
+              aria-invalid={Boolean(errors.vehicleId)}
+              aria-describedby={errors.vehicleId ? 'maintenance-vehicle-error' : undefined}
               {...register('vehicleId')}
             >
               <option value="">Select a vehicle</option>
@@ -207,12 +209,18 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
                 </option>
               ))}
             </select>
-            <FieldError message={errors.vehicleId?.message} />
+            <FieldError id="maintenance-vehicle-error" message={errors.vehicleId?.message} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="maintenance-code">Maintenance code</Label>
-            <Input id="maintenance-code" placeholder="OIL_CHANGE" {...register('maintenanceCode')} />
-            <FieldError message={errors.maintenanceCode?.message} />
+            <Input
+              id="maintenance-code"
+              placeholder="OIL_CHANGE"
+              aria-invalid={Boolean(errors.maintenanceCode)}
+              aria-describedby={errors.maintenanceCode ? 'maintenance-code-error' : undefined}
+              {...register('maintenanceCode')}
+            />
+            <FieldError id="maintenance-code-error" message={errors.maintenanceCode?.message} />
           </div>
         </div>
       ) : (
@@ -223,8 +231,14 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
 
       <div className="space-y-2">
         <Label htmlFor="maintenance-title">Title</Label>
-        <Input id="maintenance-title" placeholder="Engine oil and filter" {...register('title')} />
-        <FieldError message={errors.title?.message} />
+        <Input
+          id="maintenance-title"
+          placeholder="Engine oil and filter"
+          aria-invalid={Boolean(errors.title)}
+          aria-describedby={errors.title ? 'maintenance-title-error' : undefined}
+          {...register('title')}
+        />
+        <FieldError id="maintenance-title-error" message={errors.title?.message} />
       </div>
 
       <fieldset className="space-y-3 rounded-xl border border-border/80 p-4">
@@ -232,13 +246,27 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="maintenance-interval-days">Repeat every (days)</Label>
-            <Input id="maintenance-interval-days" type="number" min="1" step="1" {...register('intervalDays')} />
-            <FieldError message={errors.intervalDays?.message} />
+            <Input
+              id="maintenance-interval-days"
+              type="number"
+              min="1"
+              step="1"
+              aria-invalid={Boolean(errors.intervalDays)}
+              aria-describedby={errors.intervalDays ? 'maintenance-interval-days-error' : undefined}
+              {...register('intervalDays')}
+            />
+            <FieldError id="maintenance-interval-days-error" message={errors.intervalDays?.message} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="maintenance-next-date">Next due date</Label>
-            <Input id="maintenance-next-date" type="date" {...register('nextDueDate')} />
-            <FieldError message={errors.nextDueDate?.message} />
+            <Input
+              id="maintenance-next-date"
+              type="date"
+              aria-invalid={Boolean(errors.nextDueDate)}
+              aria-describedby={errors.nextDueDate ? 'maintenance-next-date-error' : undefined}
+              {...register('nextDueDate')}
+            />
+            <FieldError id="maintenance-next-date-error" message={errors.nextDueDate?.message} />
           </div>
         </div>
       </fieldset>
@@ -248,8 +276,16 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="maintenance-interval-km">Repeat every (km)</Label>
-            <Input id="maintenance-interval-km" type="number" min="0.01" step="0.01" {...register('intervalKm')} />
-            <FieldError message={errors.intervalKm?.message} />
+            <Input
+              id="maintenance-interval-km"
+              type="number"
+              min="0.01"
+              step="0.01"
+              aria-invalid={Boolean(errors.intervalKm)}
+              aria-describedby={errors.intervalKm ? 'maintenance-interval-km-error' : undefined}
+              {...register('intervalKm')}
+            />
+            <FieldError id="maintenance-interval-km-error" message={errors.intervalKm?.message} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="maintenance-next-odometer">Next due odometer (km)</Label>
@@ -258,9 +294,11 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
               type="number"
               min="0"
               step="0.01"
+              aria-invalid={Boolean(errors.nextDueOdometerKm)}
+              aria-describedby={errors.nextDueOdometerKm ? 'maintenance-next-odometer-error' : undefined}
               {...register('nextDueOdometerKm')}
             />
-            <FieldError message={errors.nextDueOdometerKm?.message} />
+            <FieldError id="maintenance-next-odometer-error" message={errors.nextDueOdometerKm?.message} />
           </div>
         </div>
       </fieldset>
@@ -268,13 +306,29 @@ export function MaintenanceScheduleForm(props: MaintenanceScheduleFormProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="maintenance-due-soon-days">Due-soon window (days)</Label>
-          <Input id="maintenance-due-soon-days" type="number" min="0" step="1" {...register('dueSoonDays')} />
-          <FieldError message={errors.dueSoonDays?.message} />
+          <Input
+            id="maintenance-due-soon-days"
+            type="number"
+            min="0"
+            step="1"
+            aria-invalid={Boolean(errors.dueSoonDays)}
+            aria-describedby={errors.dueSoonDays ? 'maintenance-due-soon-days-error' : undefined}
+            {...register('dueSoonDays')}
+          />
+          <FieldError id="maintenance-due-soon-days-error" message={errors.dueSoonDays?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="maintenance-due-soon-km">Due-soon window (km)</Label>
-          <Input id="maintenance-due-soon-km" type="number" min="0" step="0.01" {...register('dueSoonKm')} />
-          <FieldError message={errors.dueSoonKm?.message} />
+          <Input
+            id="maintenance-due-soon-km"
+            type="number"
+            min="0"
+            step="0.01"
+            aria-invalid={Boolean(errors.dueSoonKm)}
+            aria-describedby={errors.dueSoonKm ? 'maintenance-due-soon-km-error' : undefined}
+            {...register('dueSoonKm')}
+          />
+          <FieldError id="maintenance-due-soon-km-error" message={errors.dueSoonKm?.message} />
         </div>
       </div>
 

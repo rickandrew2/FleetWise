@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'
@@ -11,7 +12,7 @@ vi.mock('@/providers/auth-provider', () => ({
 const mockedUseAuth = vi.mocked(useAuth)
 
 describe('AppShell navigation', () => {
-  it('hides admin-only modules for DRIVER role', () => {
+  function mockDriver() {
     mockedUseAuth.mockReturnValue({
       isAuthenticated: true,
       isBootstrapping: false,
@@ -26,6 +27,23 @@ describe('AppShell navigation', () => {
       error: null,
       clearError: vi.fn(),
     })
+  }
+
+  function renderShell() {
+    return render(
+      <MemoryRouter initialEntries={['/fuel-logs']}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/fuel-logs" element={<p>Fuel log content</p>} />
+            <Route path="/maintenance" element={<p>Maintenance content</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('hides admin-only modules for DRIVER role', () => {
+    mockDriver()
 
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
@@ -42,5 +60,43 @@ describe('AppShell navigation', () => {
     expect(screen.queryByText('Reports')).not.toBeInTheDocument()
     expect(screen.getByText('Fuel Logs')).toBeInTheDocument()
     expect(screen.getByText('Maintenance')).toBeInTheDocument()
+  })
+
+  it('opens an accessible modal drawer, contains focus, closes with Escape, and restores trigger focus', async () => {
+    mockDriver()
+    renderShell()
+    const user = userEvent.setup()
+    const trigger = screen.getByRole('button', { name: 'Open navigation menu' })
+
+    await user.click(trigger)
+
+    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
+    expect(drawer).toHaveAttribute('aria-modal', 'true')
+    await waitFor(() => expect(drawer).toContainElement(document.activeElement as HTMLElement))
+
+    const drawerLinks = within(drawer).getAllByRole('link')
+    drawerLinks.at(-1)?.focus()
+    await user.tab()
+    expect(drawer).toContainElement(document.activeElement as HTMLElement)
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+  })
+
+  it('closes the drawer after navigation and exposes a working skip link', async () => {
+    mockDriver()
+    renderShell()
+    const user = userEvent.setup()
+
+    const skipLink = screen.getByRole('link', { name: 'Skip to main content' })
+    expect(skipLink).toHaveAttribute('href', '#main-content')
+    await user.click(skipLink)
+    expect(document.querySelector('#main-content')).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
+    await user.click(within(drawer).getByRole('link', { name: 'Maintenance' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument())
   })
 })

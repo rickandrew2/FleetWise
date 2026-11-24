@@ -363,7 +363,7 @@ export function MaintenancePage() {
             <Label htmlFor="maintenance-filter-vehicle">Vehicle</Label>
             <select
               id="maintenance-filter-vehicle"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:h-10 sm:text-sm"
               value={vehicleFilter}
               onChange={(event) => setVehicleFilter(event.target.value)}
             >
@@ -379,7 +379,7 @@ export function MaintenancePage() {
             <Label htmlFor="maintenance-filter-status">Overall status</Label>
             <select
               id="maintenance-filter-status"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:h-10 sm:text-sm"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as MaintenanceStatus | 'ALL')}
             >
@@ -390,7 +390,7 @@ export function MaintenancePage() {
             <Label htmlFor="maintenance-filter-active">Monitoring state</Label>
             <select
               id="maintenance-filter-active"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:h-10 sm:text-sm"
               value={activeFilter}
               onChange={(event) => setActiveFilter(event.target.value as ActiveFilter)}
             >
