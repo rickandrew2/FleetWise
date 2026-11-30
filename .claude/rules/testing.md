@@ -255,7 +255,7 @@ Test: Database query optimization
 
 ## Hardening Verification Testing
 
-When hardening/obfuscation is enabled (see `agents/rules/hardening.mdc`), require additional validation on hardened artifacts.
+When hardening or obfuscation is enabled (see `.claude/rules/hardening.md`), require additional validation on hardened artifacts.
 
 ### Required Checks for Hardened Builds
 

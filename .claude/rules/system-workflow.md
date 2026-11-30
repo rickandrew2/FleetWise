@@ -44,6 +44,10 @@ Define a repeatable lifecycle so all work is traceable, verifiable, and releasab
 
 ## Required Delivery Artifacts
 
+These are working outputs and may remain in the conversation, issue, or PR. Do not
+create repository files for them unless the documentation policy justifies a
+durable artifact.
+
 - Objective and scope
 - Acceptance criteria
 - Risk register
