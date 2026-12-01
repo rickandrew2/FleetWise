@@ -3,6 +3,8 @@ package com.fleetwise.auth;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,7 +21,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+    "frontend.allowed-origins=http://localhost:5173,http://127.0.0.1:5173"
+})
 @AutoConfigureMockMvc
 class AuthIntegrationTest {
 
@@ -79,13 +83,24 @@ class AuthIntegrationTest {
         .andExpect(jsonPath("$.userId").isNotEmpty());
   }
 
-  @Test
-  void corsPreflightAllowsConfiguredFrontendOrigin() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"http://localhost:5173", "http://127.0.0.1:5173"})
+  void corsPreflightAllowsConfiguredDevelopmentOrigins(String origin) throws Exception {
     mockMvc.perform(options("/api/protected/me")
-        .header("Origin", "http://localhost:5173")
+        .header("Origin", origin)
         .header("Access-Control-Request-Method", "GET")
         .header("Access-Control-Request-Headers", "Authorization"))
         .andExpect(status().isOk())
-        .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        .andExpect(header().string("Access-Control-Allow-Origin", origin));
+  }
+
+  @Test
+  void corsPreflightRejectsUnauthorizedOrigin() throws Exception {
+    mockMvc.perform(options("/api/protected/me")
+        .header("Origin", "https://unauthorized.example")
+        .header("Access-Control-Request-Method", "GET")
+        .header("Access-Control-Request-Headers", "Authorization"))
+        .andExpect(status().isForbidden())
+        .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
   }
 }

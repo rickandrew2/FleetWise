@@ -82,7 +82,7 @@ export function LoginPage() {
                   placeholder="manager@fleetwise.test"
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? 'email-error' : undefined}
-                  {...register('email')}
+                  {...register('email', { onChange: clearError })}
                 />
               </div>
               {errors.email && <p id="email-error" className="text-sm text-destructive">{errors.email.message}</p>}
@@ -100,7 +100,7 @@ export function LoginPage() {
                   placeholder="Enter your password"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? 'password-error' : undefined}
-                  {...register('password')}
+                  {...register('password', { onChange: clearError })}
                 />
               </div>
               {errors.password && <p id="password-error" className="text-sm text-destructive">{errors.password.message}</p>}

@@ -35,6 +35,20 @@ interface AuthContextValue {
   clearError: () => void
 }
 
+function safeLoginError(error: unknown): ApiErrorResponse {
+  const parsed = parseApiError(error)
+
+  if (parsed.status === 401) {
+    return { status: 401, message: 'Invalid email or password.' }
+  }
+
+  if (parsed.status == null) {
+    return { message: 'Unable to reach FleetWise. Check your connection and try again.' }
+  }
+
+  return { status: parsed.status, message: 'Unable to sign in right now. Please try again.' }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -89,16 +103,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload) => {
     setError(null)
-    const auth = await loginRequest(payload)
-    setToken(auth.token)
 
     try {
+      const auth = await loginRequest(payload)
+      setToken(auth.token)
       const me = await meRequest()
       setUser(me)
     } catch (error) {
       await clearAuthState()
-      const parsedError = parseApiError(error)
-      setError(parsedError)
+      setError(safeLoginError(error))
       throw error
     }
   }, [clearAuthState])
