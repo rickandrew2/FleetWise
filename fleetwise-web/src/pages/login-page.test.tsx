@@ -34,6 +34,8 @@ describe('LoginPage accessibility', () => {
     renderLogin()
     const user = userEvent.setup()
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     const email = await screen.findByLabelText('Email')

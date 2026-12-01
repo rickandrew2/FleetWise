@@ -34,7 +34,11 @@ export function AppShell() {
     <div className="min-h-screen">
       <a
         href="#main-content"
-        onClick={() => document.getElementById('main-content')?.focus()}
+        onClick={(event) => {
+          event.preventDefault()
+          const mainContent = document.getElementById('main-content')
+          mainContent?.focus()
+        }}
         className="sr-only fixed left-4 top-4 z-[100] rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground shadow-lg focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       >
         Skip to main content

@@ -78,6 +78,10 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('No trend data yet')).toBeInTheDocument()
     expect(screen.getByText('No ranked drivers')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Fleet Snapshot' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Fuel Price Trend (Last 8 Weeks)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Fuel Cost Trend' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Top Drivers' })).toBeInTheDocument()
   })
 
   it('keeps dashboard visible when optional fuel-price endpoints fail', async () => {

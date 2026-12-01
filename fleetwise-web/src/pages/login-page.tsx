@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { AlertTriangle, Lock, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { parseApiError } from '@/lib/api'
@@ -63,7 +63,7 @@ export function LoginPage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-6">
       <Card className="w-full max-w-md border-0 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.55)]">
         <CardHeader className="space-y-2">
-          <CardTitle className="text-2xl">Welcome back</CardTitle>
+          <h1 className="text-2xl font-semibold leading-none tracking-tight">Welcome back</h1>
           <CardDescription>
             Sign in to FleetWise to monitor costs, efficiency, and route performance.
           </CardDescription>

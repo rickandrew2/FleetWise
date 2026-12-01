@@ -31,6 +31,7 @@ describe('maintenance presentation', () => {
     )
     expect(screen.getByText(/Driver-reported fuel log/)).toBeInTheDocument()
     expect(screen.getByText('Data quality: Outdated observation')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Odometer observation' })).not.toBeInTheDocument()
 
     for (const [quality, label] of qualities) {
       rerender(<OdometerSummary odometer={{

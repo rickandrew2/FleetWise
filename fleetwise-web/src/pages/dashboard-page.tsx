@@ -16,7 +16,7 @@ import {
 import { formatPhpCurrency } from '@/lib/currency'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { PageEmptyState, PageErrorState, PageLoadingState } from '@/components/ui/page-state'
 
 function formatMonthLabel(month: string) {
@@ -248,9 +248,9 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Month-to-Date Fuel Cost</CardDescription>
-            <CardTitle className="text-3xl">
+            <p className="text-3xl font-semibold leading-none tracking-tight">
               {formatPhpCurrency(summary?.monthToDateFuelCost)}
-            </CardTitle>
+            </p>
           </CardHeader>
           <CardContent>
             <div className="flex items-center text-sm text-muted-foreground">
@@ -263,7 +263,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Fleet Efficiency Score</CardDescription>
-            <CardTitle className="text-3xl">{summary?.fleetEfficiencyScore?.toFixed(2) ?? 'N/A'}</CardTitle>
+            <p className="text-3xl font-semibold leading-none tracking-tight">{summary?.fleetEfficiencyScore?.toFixed(2) ?? 'N/A'}</p>
           </CardHeader>
           <CardContent>
             <div className="flex items-center text-sm text-muted-foreground">
@@ -276,7 +276,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Active Alerts</CardDescription>
-            <CardTitle className="text-3xl">{summary?.activeAlertsCount}</CardTitle>
+            <p className="text-3xl font-semibold leading-none tracking-tight">{summary?.activeAlertsCount}</p>
           </CardHeader>
           <CardContent>
             <div className="flex items-center text-sm text-muted-foreground">
@@ -289,7 +289,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Current PH Fuel Prices</CardDescription>
-            <CardTitle className="text-lg">{currentFuelPrices.sourceLabel}</CardTitle>
+            <p className="text-lg font-semibold leading-none tracking-tight">{currentFuelPrices.sourceLabel}</p>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             {hasFuelPriceError ? (
@@ -312,7 +312,7 @@ export function DashboardPage() {
         <CardHeader className="pb-2">
           <CardDescription>Next Month Forecast</CardDescription>
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-2xl">{formatPhpCurrency(forecast?.projectedCost ?? 0)}</CardTitle>
+            <p className="text-2xl font-semibold leading-none tracking-tight">{formatPhpCurrency(forecast?.projectedCost ?? 0)}</p>
             <Badge className={confidenceBadgeClass(forecast?.confidenceLevel ?? 'LOW')}>
               {forecast?.confidenceLevel ?? 'LOW'}
             </Badge>
@@ -332,7 +332,7 @@ export function DashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Fuel Price Trend (Last 8 Weeks)</CardTitle>
+          <h2 className="text-lg font-semibold leading-none tracking-tight">Fuel Price Trend (Last 8 Weeks)</h2>
           <CardDescription>
             {hasFuelPriceError
               ? 'Fuel price history is temporarily unavailable.'
@@ -362,7 +362,7 @@ export function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Fuel Cost Trend</CardTitle>
+            <h2 className="text-lg font-semibold leading-none tracking-tight">Fuel Cost Trend</h2>
             <CardDescription>Monthly cost trend from dashboard analytics endpoint.</CardDescription>
           </CardHeader>
           <CardContent className="h-80">
@@ -402,7 +402,7 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Top Drivers</CardTitle>
+            <h2 className="text-lg font-semibold leading-none tracking-tight">Top Drivers</h2>
             <CardDescription>Highest average efficiency from current leaderboard.</CardDescription>
           </CardHeader>
           <CardContent>

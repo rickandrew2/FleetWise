@@ -81,12 +81,11 @@ export function OdometerSummary({ odometer }: { odometer: OdometerSnapshotRespon
   const isCaution = odometer.dataQuality !== 'RELIABLE'
 
   return (
-    <section
+    <div
       className={cn(
         'rounded-xl border p-3',
         isCaution ? 'border-amber-200 bg-amber-50/70' : 'border-teal-200 bg-teal-50/60',
       )}
-      aria-label="Odometer observation"
     >
       <div className="flex items-start gap-3">
         {isCaution ? (
@@ -105,6 +104,6 @@ export function OdometerSummary({ odometer }: { odometer: OdometerSnapshotRespon
           {qualityExplanation ? <p className="text-xs text-muted-foreground">{qualityExplanation}</p> : null}
         </div>
       </div>
-    </section>
+    </div>
   )
 }

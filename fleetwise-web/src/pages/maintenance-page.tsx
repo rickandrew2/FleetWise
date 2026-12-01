@@ -24,7 +24,7 @@ import {
 import { MaintenanceScheduleForm } from '@/components/maintenance/maintenance-schedule-form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -355,7 +355,7 @@ export function MaintenancePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Filter className="h-4 w-4" /> Filters</CardTitle>
+          <h2 className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight"><Filter className="h-4 w-4" /> Filters</h2>
           <CardDescription>Status filtering is applied to the backend-authorized schedule collection.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -435,7 +435,7 @@ export function MaintenancePage() {
                       <CardDescription>
                         {vehicle ? `${vehicle.plateNumber} · ${vehicle.make} ${vehicle.model}` : shortId(schedule.vehicleId)}
                       </CardDescription>
-                      <CardTitle className="mt-1">{schedule.title}</CardTitle>
+                      <h2 className="mt-1 text-lg font-semibold leading-none tracking-tight">{schedule.title}</h2>
                       <p className="mt-1 text-xs text-muted-foreground">Code: {schedule.maintenanceCode}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -651,7 +651,7 @@ function SummaryCard({
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
           <CardDescription>{label}</CardDescription>
-          <CardTitle className="mt-2 text-3xl">{value}</CardTitle>
+          <p className="mt-2 text-3xl font-semibold leading-none tracking-tight">{value}</p>
           {description ? <p className="mt-2 text-xs text-muted-foreground">{description}</p> : null}
         </div>
         <span className={`rounded-xl p-2 ${toneClasses[tone]}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>

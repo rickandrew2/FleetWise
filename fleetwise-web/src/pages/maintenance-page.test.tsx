@@ -156,7 +156,10 @@ describe('MaintenancePage', () => {
     ])
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Maintenance' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Maintenance' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Filters' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2, name: 'Engine oil' })).toHaveLength(3)
+    expect(screen.queryByRole('region', { name: 'Odometer observation' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create schedule' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(3)
     expect(screen.getAllByText(/Driver-reported fuel log/)).toHaveLength(3)
