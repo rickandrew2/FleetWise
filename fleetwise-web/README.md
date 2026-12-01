@@ -27,6 +27,7 @@ Run from this directory:
 - `npm run lint` runs ESLint
 - `npm run test` starts Vitest in watch mode
 - `npm run test:run` runs Vitest once
+- `npm run test:e2e` runs the Playwright browser regression suite
 - `npm run preview` serves the built app locally
 
 ## Environment
@@ -34,6 +35,17 @@ Run from this directory:
 - `VITE_API_BASE_URL` optional
   - Defaults to `http://localhost:8080` when not set or invalid
   - Only the URL origin is used by the app
+
+## Browser Regression Tests
+
+Playwright requires the frontend and backend to be running and test-account credentials to be supplied through the process environment. The read-only authentication and accessibility scenarios use:
+
+- `FLEETWISE_E2E_MANAGER_EMAIL` and `FLEETWISE_E2E_MANAGER_PASSWORD`
+- `FLEETWISE_E2E_ASSIGNED_DRIVER_EMAIL` and `FLEETWISE_E2E_ASSIGNED_DRIVER_PASSWORD`
+- `FLEETWISE_E2E_OTHER_DRIVER_EMAIL` and `FLEETWISE_E2E_OTHER_DRIVER_PASSWORD`
+- Optional `FLEETWISE_E2E_BASE_URL`, `FLEETWISE_E2E_API_URL`, and `FLEETWISE_E2E_BROWSER_ORIGINS`
+
+Run `npm run test:e2e` after setting those variables. Maintenance write scenarios are skipped unless both `FLEETWISE_E2E_ENABLE_WRITES=true` and `FLEETWISE_E2E_DISPOSABLE_DATABASE=true` are set. When writes are enabled, `FLEETWISE_E2E_VEHICLE_PLATE` must identify a vehicle in that disposable database. Never enable the disposable-database flag against development or production data.
 
 ## Current App Scope
 

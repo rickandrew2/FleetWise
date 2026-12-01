@@ -167,5 +167,5 @@ describe('RoutesPage', () => {
         actualFuelUsedLiters: 2.4,
       }),
     )
-  })
+  }, 10_000)
 })

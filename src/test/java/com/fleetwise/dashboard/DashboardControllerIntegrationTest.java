@@ -79,8 +79,8 @@ class DashboardControllerIntegrationTest {
         driverUser = seedUser("driver@fleetwise.test", UserRole.DRIVER);
 
         Vehicle vehicle = seedVehicle();
-        seedFuelLog(vehicle, driverUser, LocalDate.now().minusDays(2), new BigDecimal("1200.00"));
-        seedFuelLog(vehicle, driverUser, LocalDate.now().minusDays(1), new BigDecimal("1800.00"));
+        seedFuelLog(vehicle, driverUser, LocalDate.now(), new BigDecimal("1200.00"));
+        seedFuelLog(vehicle, driverUser, LocalDate.now(), new BigDecimal("1800.00"));
         seedRouteLog(vehicle, driverUser, LocalDate.now().minusDays(1), new BigDecimal("1.10"));
         seedRouteLog(vehicle, driverUser, LocalDate.now(), new BigDecimal("1.25"));
         seedUnreadAlert(vehicle, driverUser);
